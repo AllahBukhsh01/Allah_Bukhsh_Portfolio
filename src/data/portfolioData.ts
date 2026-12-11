@@ -85,12 +85,18 @@ export interface EducationEntry {
 
 export type SkillEducationItem = SkillEntry | EducationEntry;
 
+export type StatusBadgeMode = 'company' | 'open_to_work' | 'hidden';
+
 export interface ProfileSettings {
   name: string;
   role: string;
   headline: string;
   summary: string;
   availabilityStatus: string;
+  statusBadgeMode?: StatusBadgeMode;
+  statusBadgeLabel?: string;
+  companyLogoUrl?: string;
+  openToWorkBadgeUrl?: string;
   email: string;
   phone: string;
   location: string;
@@ -130,6 +136,10 @@ export const PROFILE: ProfileSettings = {
   summary:
     'AI Engineer with experience in LLM-powered conversational systems and agentic workflows for the banking and insurance sectors. Skilled in developing Retrieval-Augmented Generation (RAG) pipelines and multi-agent architectures using LangChain, LangGraph, and n8n, with Python and FastAPI for enterprise system integration. Additional background in natural language processing, time-series forecasting, and backend development. Holds a BS in Artificial Intelligence (PAF-KIET, 2026).',
   availabilityStatus: 'Open to AI Engineering Roles',
+  statusBadgeMode: 'company',
+  statusBadgeLabel: 'Currently at',
+  companyLogoUrl: '',
+  openToWorkBadgeUrl: '',
   email: 'allahbukhsh822@gmail.com',
   phone: '+92 302 0128142',
   location: 'Karachi, Pakistan',

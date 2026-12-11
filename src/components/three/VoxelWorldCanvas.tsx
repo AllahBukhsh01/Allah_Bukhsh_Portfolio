@@ -15,6 +15,7 @@ import { VoxelEnvironment } from './VoxelEnvironment';
 import {
   buildPressurePlates,
   VoxelLandmarks,
+  type ActivePortfolioZone,
   type PressurePlateTarget,
   type WalkAction,
 } from './VoxelLandmarks';
@@ -69,6 +70,13 @@ interface VoxelWorldCanvasProps {
   onProjectPageChange: (page: number) => void;
   certPage: number;
   onCertPageChange: (page: number) => void;
+  modalOriginPadRef: React.MutableRefObject<{
+    position: [number, number];
+    kind: PressurePlateTarget['kind'];
+  } | null>;
+  onAutoCloseModal: () => void;
+  activeZone: ActivePortfolioZone;
+  onZoneChange: (zone: ActivePortfolioZone) => void;
 }
 
 function detectSoftwareWebGL(): boolean {
@@ -153,6 +161,10 @@ export function VoxelWorldCanvas({
   onProjectPageChange,
   certPage,
   onCertPageChange,
+  modalOriginPadRef,
+  onAutoCloseModal,
+  activeZone,
+  onZoneChange,
 }: VoxelWorldCanvasProps) {
   const [isMobile, setIsMobile] = useState(
     () => typeof window !== 'undefined' && window.innerWidth < 768,
@@ -329,6 +341,7 @@ export function VoxelWorldCanvas({
           experience={experience}
           worldConfig={worldConfig}
           activePlateId={activePlateId}
+          activeZone={activeZone}
           miniGameActive={parkActive}
           projectPage={projectPage}
           onProjectPageChange={onProjectPageChange}
@@ -380,6 +393,9 @@ export function VoxelWorldCanvas({
           isRiding={isRiding}
           isSkyRide={isRiding}
           avatarUrl={profile.avatarGlbUrl}
+          modalOriginPadRef={modalOriginPadRef}
+          onAutoCloseModal={onAutoCloseModal}
+          onZoneChange={onZoneChange}
         />
       </Canvas>
     </div>

@@ -186,6 +186,10 @@ export async function seedDefaultPortfolioIfEmpty(
       headline: PROFILE.headline,
       summary: PROFILE.summary,
       availabilityStatus: PROFILE.availabilityStatus,
+      statusBadgeMode: PROFILE.statusBadgeMode ?? 'company',
+      statusBadgeLabel: PROFILE.statusBadgeLabel ?? 'Currently at',
+      companyLogoUrl: PROFILE.companyLogoUrl ?? '',
+      openToWorkBadgeUrl: PROFILE.openToWorkBadgeUrl ?? '',
       email: PROFILE.email,
       phone: PROFILE.phone,
       location: PROFILE.location,
@@ -304,6 +308,14 @@ export async function saveProfileSettings(
       headline: profile.headline.trim(),
       summary: profile.summary.trim(),
       availabilityStatus: profile.availabilityStatus.trim(),
+      statusBadgeMode:
+        profile.statusBadgeMode === 'open_to_work' ||
+        profile.statusBadgeMode === 'hidden'
+          ? profile.statusBadgeMode
+          : 'company',
+      statusBadgeLabel: (profile.statusBadgeLabel ?? '').trim().slice(0, 60),
+      companyLogoUrl: (profile.companyLogoUrl ?? '').trim(),
+      openToWorkBadgeUrl: (profile.openToWorkBadgeUrl ?? '').trim(),
       email: profile.email.trim(),
       phone: profile.phone.trim(),
       location: profile.location.trim(),

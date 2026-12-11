@@ -35,6 +35,8 @@ export interface WalkAction {
   cert?: CertificationItem;
 }
 
+export type ActivePortfolioZone = 'projects' | 'certifications' | null;
+
 interface VoxelLandmarksProps {
   profile: ProfileSettings;
   projects: ProjectItem[];
@@ -42,6 +44,7 @@ interface VoxelLandmarksProps {
   experience: ExperienceItem[];
   worldConfig: WorldConfig;
   activePlateId: string | null;
+  activeZone: ActivePortfolioZone;
   miniGameActive: boolean;
   projectPage: number;
   onProjectPageChange: (page: number) => void;
@@ -246,27 +249,27 @@ function ZonePageSwitcher({
   if (totalPages <= 1) return null;
 
   return (
-    <ProjectedHtml position={position} center distanceFactor={14} zIndexRange={[12, 0]}>
+    <ProjectedHtml position={position} center distanceFactor={10} zIndexRange={[12, 0]}>
       <div
         onClick={(e) => e.stopPropagation()}
-        className="inline-flex items-center gap-1 px-1.5 py-1 rounded-xl bg-white/94 border border-teal-500/40 shadow-md"
+        className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xl bg-white/95 border border-teal-500/45 shadow-md"
       >
         <button
           type="button"
           onClick={() => onPageChange((currentPage - 1 + totalPages) % totalPages)}
           aria-label={`Previous ${labelPrefix} page`}
-          className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-stone-100 hover:bg-teal-600 hover:text-white text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-stone-100 hover:bg-teal-600 hover:text-white text-slate-700 text-[11px] font-bold transition-colors cursor-pointer"
         >
           ◀
         </button>
-        <span className="px-2 text-[11px] font-mono font-semibold text-slate-700 whitespace-nowrap tabular-nums">
+        <span className="px-1.5 text-[10.5px] font-mono font-semibold text-slate-700 whitespace-nowrap tabular-nums">
           Page {currentPage + 1} / {totalPages}
         </span>
         <button
           type="button"
           onClick={() => onPageChange((currentPage + 1) % totalPages)}
           aria-label={`Next ${labelPrefix} page`}
-          className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-stone-100 hover:bg-teal-600 hover:text-white text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+          className="inline-flex items-center justify-center w-6 h-6 rounded-lg bg-stone-100 hover:bg-teal-600 hover:text-white text-slate-700 text-[11px] font-bold transition-colors cursor-pointer"
         >
           ▶
         </button>
@@ -398,20 +401,93 @@ function GlowingInteractivePad({
   );
 }
 
+function SpawnPlazaStatusPlaque({
+  profile,
+  currentCompany,
+}: {
+  profile: ProfileSettings;
+  currentCompany: string;
+}) {
+  const mode = profile.statusBadgeMode ?? 'company';
+  const activeUrl =
+    mode === 'company'
+      ? (profile.companyLogoUrl || '').trim()
+      : mode === 'open_to_work'
+        ? (profile.openToWorkBadgeUrl || '').trim()
+        : '';
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [activeUrl, mode]);
+
+  if (mode === 'hidden') return null;
+
+  const rawLabel = (profile.statusBadgeLabel ?? '').trim();
+  const isCompanyPhrase = /^(currently at|working at|at)$/i.test(rawLabel);
+  const shortLabel =
+    mode === 'company'
+      ? rawLabel || 'Currently at'
+      : rawLabel && !isCompanyPhrase
+        ? rawLabel
+        : 'Availability';
+  const primaryTitle =
+    mode === 'company'
+      ? currentCompany || 'Arcana Info'
+      : profile.availabilityStatus || 'Open to AI Engineering Roles';
+
+  return (
+    <ProjectedHtml
+      position={[0, 4.45, 0.15]}
+      center
+      distanceFactor={11}
+      zIndexRange={[10, 0]}
+      style={{ pointerEvents: 'none' }}
+    >
+      <div className="inline-flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-white/95 shadow-md border border-slate-200/80">
+        {activeUrl && !imgFailed ? (
+          <div className="w-12 h-12 rounded-full overflow-hidden flex-shrink-0 shadow-sm">
+            <img
+              src={activeUrl}
+              alt={primaryTitle}
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="w-full h-full object-cover scale-[1.48] select-none"
+            />
+          </div>
+        ) : (
+          <div className="w-12 h-12 rounded-full overflow-hidden flex-shrink-0 shadow-sm bg-teal-600/10 flex items-center justify-center text-teal-800 text-[11px] font-display font-bold whitespace-nowrap">
+            {mode === 'company' ? 'WORK' : 'OPEN'}
+          </div>
+        )}
+
+        <div className="border-l border-slate-200 pl-3 flex flex-col justify-center">
+          <span className="whitespace-nowrap text-xs font-medium text-slate-500 leading-tight">
+            {shortLabel}
+          </span>
+          <span className="whitespace-nowrap text-sm font-semibold text-slate-900 leading-tight">
+            {primaryTitle}
+          </span>
+        </div>
+      </div>
+    </ProjectedHtml>
+  );
+}
+
 function SpawnPlazaSignage({
-  name,
-  role,
+  profile,
+  currentCompany,
   accentColor,
 }: {
-  name: string;
-  role: string;
+  profile: ProfileSettings;
+  currentCompany: string;
   accentColor: string;
 }) {
   const nameMeshRef = useRef<THREE.InstancedMesh>(null);
   const roleMeshRef = useRef<THREE.InstancedMesh>(null);
 
-  const safeName = (name || 'ALLAH BUKHSH').trim().toUpperCase().slice(0, 42);
-  const safeRole = (role || 'AI ENGINEER').trim().toUpperCase().slice(0, 48);
+  const safeName = (profile.name || 'ALLAH BUKHSH').trim().toUpperCase().slice(0, 42);
+  const safeRole = (profile.role || 'AI ENGINEER').trim().toUpperCase().slice(0, 48);
 
   const nameLayout = useMemo(
     () => buildVoxelTextPositions(safeName, 0.145),
@@ -472,6 +548,8 @@ function SpawnPlazaSignage({
 
   return (
     <group position={[0, 0, -2.5]}>
+      <SpawnPlazaStatusPlaque profile={profile} currentCompany={currentCompany} />
+
       {/* Sleek Beveled Slate & Sandstone Plinth */}
       <RoundedBox
         args={[8.8, 0.44, 1.9]}
@@ -494,6 +572,28 @@ function SpawnPlazaSignage({
         <meshStandardMaterial color="#EFE6D5" roughness={0.68} />
       </RoundedBox>
 
+      {/* Solid Deep Slate-Navy Architectural Backing Wall (Blocks Background Clutter) */}
+      <RoundedBox
+        args={[7.58, 1.88, 0.28]}
+        radius={0.11}
+        smoothness={4}
+        position={[0, 1.6, -0.18]}
+        castShadow
+        receiveShadow
+      >
+        <meshStandardMaterial color="#1E293B" roughness={0.62} metalness={0.12} />
+      </RoundedBox>
+      <RoundedBox
+        args={[7.66, 0.1, 0.34]}
+        radius={0.04}
+        smoothness={3}
+        position={[0, 2.54, -0.18]}
+        castShadow
+        receiveShadow
+      >
+        <meshStandardMaterial color="#334155" roughness={0.55} metalness={0.15} />
+      </RoundedBox>
+
       {/* Smooth Cylindrical Slate Pillars with Accent Sphere Finials */}
       {[-3.95, 3.95].map((x) => (
         <group key={`plinth-col-${x}`} position={[x, 0, 0]}>
@@ -514,11 +614,16 @@ function SpawnPlazaSignage({
           key={`name-inst-${safeName}`}
           ref={nameMeshRef}
           args={[nameGeo, undefined, nameLayout.blocks.length]}
-          position={[0, 1.5 + (1 - nameScale) * 0.16, 0.1]}
+          position={[0, 1.5 + (1 - nameScale) * 0.16, 0.12]}
           scale={[nameScale, nameScale, 1]}
           castShadow
         >
-          <meshStandardMaterial color={accentColor} roughness={0.42} />
+          <meshStandardMaterial
+            color={accentColor}
+            emissive={accentColor}
+            emissiveIntensity={0.24}
+            roughness={0.38}
+          />
         </instancedMesh>
       )}
 
@@ -528,11 +633,16 @@ function SpawnPlazaSignage({
           key={`role-inst-${safeRole}`}
           ref={roleMeshRef}
           args={[roleGeo, undefined, roleLayout.blocks.length]}
-          position={[0, 0.85 + (1 - roleScale) * 0.12, 0.15]}
+          position={[0, 0.85 + (1 - roleScale) * 0.12, 0.16]}
           scale={[roleScale, roleScale, 1]}
           castShadow
         >
-          <meshStandardMaterial color="#C95B42" roughness={0.48} />
+          <meshStandardMaterial
+            color="#C95B42"
+            emissive="#C95B42"
+            emissiveIntensity={0.14}
+            roughness={0.44}
+          />
         </instancedMesh>
       )}
     </group>
@@ -955,6 +1065,7 @@ export function VoxelLandmarks({
   experience,
   worldConfig,
   activePlateId,
+  activeZone,
   miniGameActive,
   projectPage,
   onProjectPageChange,
@@ -988,12 +1099,14 @@ export function VoxelLandmarks({
     return names.length > 0 ? names.join(' · ') : 'Career Timeline';
   }, [experience]);
 
+  const currentCompany = experience[0]?.company || 'Arcana Info';
+
   return (
     <group>
-      {/* 1. Spawn Plaza 3D Beveled Lettering */}
+      {/* 1. Spawn Plaza 3D Beveled Lettering + Floating Status Plaque */}
       <SpawnPlazaSignage
-        name={profile.name}
-        role={profile.role}
+        profile={profile}
+        currentCompany={currentCompany}
         accentColor={worldConfig.accentColor || '#0F766E'}
       />
 
@@ -1023,13 +1136,15 @@ export function VoxelLandmarks({
           })
         }
       />
-      <ZonePageSwitcher
-        position={[0, 1.15, -11.4]}
-        currentPage={safeProjectPage}
-        totalPages={totalProjectPages}
-        onPageChange={onProjectPageChange}
-        labelPrefix="projects"
-      />
+      {!miniGameActive && activeZone === 'projects' && (
+        <ZonePageSwitcher
+          position={[0, 0.08, -10.2]}
+          currentPage={safeProjectPage}
+          totalPages={totalProjectPages}
+          onPageChange={onProjectPageChange}
+          labelPrefix="projects"
+        />
+      )}
       <group>
         {visibleProjects.map((proj, idx) => (
           <ProjectKioskStand
@@ -1068,13 +1183,15 @@ export function VoxelLandmarks({
           })
         }
       />
-      <ZonePageSwitcher
-        position={[13.5, 1.15, -5.0]}
-        currentPage={safeCertPage}
-        totalPages={totalCertPages}
-        onPageChange={onCertPageChange}
-        labelPrefix="certifications"
-      />
+      {!miniGameActive && activeZone === 'certifications' && (
+        <ZonePageSwitcher
+          position={[13.5, 0.08, -3.6]}
+          currentPage={safeCertPage}
+          totalPages={totalCertPages}
+          onPageChange={onCertPageChange}
+          labelPrefix="certifications"
+        />
+      )}
       <group position={[13.5, 0, -8.5]}>
         {[-1.4, 1.4].map((x) => (
           <mesh key={`arch-${x}`} position={[x, 1.7, -4.4]} castShadow receiveShadow>

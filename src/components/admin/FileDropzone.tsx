@@ -4,7 +4,7 @@ import { uploadPortfolioAsset } from '../../lib/firebase';
 
 interface FileDropzoneProps {
   label: string;
-  folder: 'certificates' | 'thumbnails' | 'resumes' | 'avatars';
+  folder: 'certificates' | 'thumbnails' | 'resumes' | 'avatars' | 'status';
   accept: string;
   hint: string;
   value: string;

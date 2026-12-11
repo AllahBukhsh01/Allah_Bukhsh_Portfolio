@@ -143,13 +143,18 @@ async function compressImageToDataUrl(
           return;
         }
         ctx.drawImage(img, 0, 0, width, height);
-        const mime =
-          file.type === 'image/png' && file.size < 280_000
-            ? 'image/png'
-            : 'image/jpeg';
-        let dataUrl = canvas.toDataURL(mime, quality);
+        const wantsTransparency =
+          file.type === 'image/png' || file.type === 'image/webp';
+        let dataUrl = wantsTransparency
+          ? canvas.toDataURL('image/png')
+          : canvas.toDataURL('image/jpeg', quality);
         if (dataUrl.length > 680_000) {
-          dataUrl = canvas.toDataURL('image/jpeg', 0.68);
+          dataUrl = wantsTransparency
+            ? canvas.toDataURL('image/webp', 0.8)
+            : canvas.toDataURL('image/jpeg', 0.68);
+        }
+        if (dataUrl.length > 680_000) {
+          dataUrl = canvas.toDataURL('image/jpeg', 0.65);
         }
         resolve(dataUrl);
       };
@@ -167,7 +172,7 @@ export interface UploadAssetResult {
 
 export async function uploadPortfolioAsset(
   file: File,
-  folder: 'certificates' | 'thumbnails' | 'resumes' | 'avatars',
+  folder: 'certificates' | 'thumbnails' | 'resumes' | 'avatars' | 'status',
 ): Promise<UploadAssetResult> {
   const isImage = /^image\/(png|jpeg|jpg|webp)$/i.test(file.type);
   const path = `${STORAGE_BUCKET_ROOT}/${folder}/${Date.now()}-${sanitizeFilename(file.name)}`;
@@ -182,7 +187,10 @@ export async function uploadPortfolioAsset(
     return { url, usedInlineFallback: false };
   } catch (err) {
     if (isImage) {
-      const dataUrl = await compressImageToDataUrl(file);
+      const dataUrl = await compressImageToDataUrl(
+        file,
+        folder === 'status' ? 512 : 1280,
+      );
       if (dataUrl.length <= 720_000) {
         return {
           url: dataUrl,

@@ -2,6 +2,35 @@ import React, { Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { RoundedBox, useAnimations, useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
+
+void MeshoptDecoder.ready;
+
+let sharedDracoLoader: DRACOLoader | null = null;
+function getSharedDracoLoader(): DRACOLoader {
+  if (!sharedDracoLoader) {
+    sharedDracoLoader = new DRACOLoader();
+    sharedDracoLoader.setDecoderPath(
+      'https://www.gstatic.com/draco/versioned/decoders/1.5.7/',
+    );
+    sharedDracoLoader.preload();
+  }
+  return sharedDracoLoader;
+}
+
+type GltfExtendLoader = NonNullable<Parameters<typeof useGLTF>[3]>;
+
+const configureAvatarGltfLoader: GltfExtendLoader = (loader) => {
+  loader.setCrossOrigin('anonymous');
+  loader.setDRACOLoader(
+    getSharedDracoLoader() as unknown as Parameters<
+      typeof loader.setDRACOLoader
+    >[0],
+  );
+  loader.setMeshoptDecoder(MeshoptDecoder);
+};
 
 interface StylizedAvatarProps {
   avatarUrl?: string | null;
@@ -11,18 +40,25 @@ interface StylizedAvatarProps {
 }
 
 class AvatarErrorBoundary extends React.Component<
-  { fallback: React.ReactNode; children: React.ReactNode },
+  { resetKey: string; fallback: React.ReactNode; children: React.ReactNode },
   { hasError: boolean }
 > {
-  constructor(props: { fallback: React.ReactNode; children: React.ReactNode }) {
+  constructor(props: {
+    resetKey: string;
+    fallback: React.ReactNode;
+    children: React.ReactNode;
+  }) {
     super(props);
     this.state = { hasError: false };
   }
   static getDerivedStateFromError() {
     return { hasError: true };
   }
-  componentDidUpdate(prevProps: { children: React.ReactNode }) {
-    if (prevProps.children !== this.props.children && this.state.hasError) {
+  componentDidCatch(error: unknown) {
+    console.warn('Custom .glb avatar failed to load, using default avatar:', error);
+  }
+  componentDidUpdate(prevProps: { resetKey: string }) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
       this.setState({ hasError: false });
     }
   }
@@ -30,6 +66,45 @@ class AvatarErrorBoundary extends React.Component<
     if (this.state.hasError) return this.props.fallback;
     return this.props.children;
   }
+}
+
+const _probeVertex = new THREE.Vector3();
+
+function detectReversedFrontZ(
+  root: THREE.Object3D,
+  box: THREE.Box3,
+  size: THREE.Vector3,
+  isBust: boolean,
+): boolean {
+  if (isBust || size.y <= 0.001) return false;
+  const footCutoffY = box.min.y + size.y * 0.14;
+  let sumZ = 0;
+  let count = 0;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.geometry) return;
+    const pos = mesh.geometry.attributes?.position;
+    if (!pos) return;
+    const step = pos.count > 4000 ? Math.ceil(pos.count / 4000) : 1;
+    for (let i = 0; i < pos.count; i += step) {
+      _probeVertex.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+      if (_probeVertex.y <= footCutoffY) {
+        sumZ += _probeVertex.z;
+        count += 1;
+        if (_probeVertex.z < minZ) minZ = _probeVertex.z;
+        if (_probeVertex.z > maxZ) maxZ = _probeVertex.z;
+      }
+    }
+  });
+
+  if (count < 12) return false;
+  const meanZ = sumZ / count;
+  const forwardReach = maxZ - meanZ;
+  const backwardReach = meanZ - minZ;
+  return backwardReach > forwardReach * 1.35;
 }
 
 function GltfAvatarModel({
@@ -43,33 +118,62 @@ function GltfAvatarModel({
   scale?: number;
   isMovingRef?: React.MutableRefObject<boolean>;
 }) {
-  const gltf = useGLTF(url);
+  const gltf = useGLTF(url, false, false, configureAvatarGltfLoader);
   const rootRef = useRef<THREE.Group>(null);
 
-  const { clonedScene, normScale, yOffset, centerOffset } = useMemo(() => {
-    const clone = gltf.scene.clone(true);
+  const {
+    clonedScene,
+    normScale,
+    yOffset,
+    centerOffset,
+    facingRotY,
+    baseFloatY,
+  } = useMemo(() => {
+    const clone = SkeletonUtils.clone(gltf.scene);
+    let hasLegOrLowerBody = false;
+
     clone.traverse((obj) => {
+      if (
+        /leg|foot|feet|toe|calf|shin|thigh|ankle|shoe|boot|trouser|pants|pelvis|hips/i.test(
+          obj.name || '',
+        )
+      ) {
+        hasLegOrLowerBody = true;
+      }
       if ((obj as THREE.Mesh).isMesh) {
         const mesh = obj as THREE.Mesh;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
+        if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
+          mesh.frustumCulled = false;
+        }
       }
     });
+
+    clone.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(clone);
     const size = new THREE.Vector3();
     const center = new THREE.Vector3();
     box.getSize(size);
     box.getCenter(center);
 
-    const targetHeight = 1.78;
+    const aspectYtoZ = size.z > 0.001 ? size.y / size.z : 2.5;
+    const aspectYtoX = size.x > 0.001 ? size.y / size.x : 2.5;
+    const isBust = !hasLegOrLowerBody && aspectYtoX < 1.55 && aspectYtoZ < 2.2;
+
+    const targetHeight = isBust ? 1.05 : 2.1;
     const s = size.y > 0.001 ? targetHeight / size.y : 1;
+    const reversed = detectReversedFrontZ(clone, box, size, isBust);
+
     return {
       clonedScene: clone,
       normScale: s,
       yOffset: -box.min.y * s,
       centerOffset: [-center.x * s, -center.z * s] as [number, number],
+      facingRotY: reversed ? Math.PI : 0,
+      baseFloatY: isBust ? (seated ? 0.15 : 0.82) : 0,
     };
-  }, [gltf.scene]);
+  }, [gltf.scene, seated]);
 
   const { actions } = useAnimations(gltf.animations, clonedScene);
 
@@ -89,17 +193,17 @@ function GltfAvatarModel({
     const t = state.clock.elapsedTime;
     const moving = Boolean(isMovingRef?.current) && !seated;
     if (moving) {
-      rootRef.current.position.y = Math.abs(Math.sin(t * 13)) * 0.07;
+      rootRef.current.position.y = baseFloatY + Math.abs(Math.sin(t * 13)) * 0.07;
       rootRef.current.rotation.z = Math.sin(t * 13) * 0.03;
     } else {
-      rootRef.current.position.y = Math.sin(t * 2.1) * 0.015;
+      rootRef.current.position.y = baseFloatY + Math.sin(t * 2.1) * 0.015;
       rootRef.current.rotation.z = 0;
     }
   });
 
   return (
     <group scale={scale} position={[0, seated ? -0.15 : 0, 0]}>
-      <group ref={rootRef}>
+      <group ref={rootRef} position={[0, baseFloatY, 0]} rotation={[0, facingRotY, 0]}>
         <primitive
           object={clonedScene}
           scale={normScale}
@@ -538,7 +642,7 @@ export function StylizedAvatar({
   }
 
   return (
-    <AvatarErrorBoundary fallback={fallback}>
+    <AvatarErrorBoundary resetKey={avatarUrl} fallback={fallback}>
       <Suspense fallback={fallback}>
         <GltfAvatarModel
           url={avatarUrl}

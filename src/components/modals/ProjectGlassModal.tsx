@@ -123,7 +123,31 @@ export function ProjectGlassModal({
                 </h3>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {totalPages > 1 && (
+                  <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-stone-100 border border-stone-200">
+                    <button
+                      type="button"
+                      onClick={() => goToProjectPage(safePage - 1)}
+                      aria-label="Previous project page"
+                      className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-white text-slate-700 hover:bg-teal-600 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      ◀
+                    </button>
+                    <span className="px-1.5 text-[11px] font-mono font-semibold text-slate-700 whitespace-nowrap tabular-nums">
+                      Page {safePage + 1} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => goToProjectPage(safePage + 1)}
+                      aria-label="Next project page"
+                      className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-white text-slate-700 hover:bg-teal-600 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      ▶
+                    </button>
+                  </div>
+                )}
+
                 {project.liveDemoUrl && (
                   <div className="flex items-center p-1 rounded-xl bg-stone-100 border border-stone-200">
                     {detectedDemo.embedUrl && (

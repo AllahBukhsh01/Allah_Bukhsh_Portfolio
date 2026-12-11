@@ -97,18 +97,44 @@ export function CertGlassModal({
             onClick={(e) => e.stopPropagation()}
             className="w-[95vw] sm:w-full max-w-2xl max-h-[85vh] flex flex-col rounded-3xl bg-[#FCFBF7]/96 border border-stone-200 shadow-2xl overflow-hidden"
           >
-            <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200/80 bg-white/80">
+            <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200/80 bg-white/80">
               <div className="text-xs font-mono text-slate-500 tabular-nums">
                 Hall of Fame Pavilion · {currentIdx + 1} / {Math.max(1, certifications.length)}
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close certificate"
-                className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-stone-200 text-slate-600 hover:text-slate-900 hover:bg-stone-100 cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {totalPages > 1 && (
+                  <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-stone-100 border border-stone-200">
+                    <button
+                      type="button"
+                      onClick={() => goToCertPage(safePage - 1)}
+                      aria-label="Previous certifications page"
+                      className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-white text-slate-700 hover:bg-teal-600 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      ◀
+                    </button>
+                    <span className="px-1.5 text-[11px] font-mono font-semibold text-slate-700 whitespace-nowrap tabular-nums">
+                      Page {safePage + 1} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => goToCertPage(safePage + 1)}
+                      aria-label="Next certifications page"
+                      className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-white text-slate-700 hover:bg-teal-600 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      ▶
+                    </button>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Close certificate"
+                  className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-stone-200 text-slate-600 hover:text-slate-900 hover:bg-stone-100 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {/* Paginated Pavilion Selector Bar (5 per page synced with 3D Stands) */}

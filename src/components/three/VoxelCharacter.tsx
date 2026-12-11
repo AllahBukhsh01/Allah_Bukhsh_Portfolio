@@ -2,7 +2,10 @@ import { type ComponentRef, useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import type { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
-import { type PressurePlateTarget } from './VoxelLandmarks';
+import {
+  type ActivePortfolioZone,
+  type PressurePlateTarget,
+} from './VoxelLandmarks';
 import { StylizedAvatar } from './StylizedAvatar';
 import { getResponsiveCameraMetrics } from './responsiveCamera';
 
@@ -27,6 +30,12 @@ interface VoxelCharacterProps {
   isRiding: boolean;
   isSkyRide: boolean;
   avatarUrl?: string | null;
+  modalOriginPadRef: React.MutableRefObject<{
+    position: [number, number];
+    kind: PressurePlateTarget['kind'];
+  } | null>;
+  onAutoCloseModal: () => void;
+  onZoneChange: (zone: ActivePortfolioZone) => void;
 }
 
 const WALKABLE_ZONES: [number, number, number, number][] = [
@@ -100,6 +109,9 @@ export function VoxelCharacter({
   isRiding,
   isSkyRide,
   avatarUrl,
+  modalOriginPadRef,
+  onAutoCloseModal,
+  onZoneChange,
 }: VoxelCharacterProps) {
   const { camera, size } = useThree();
   const charGroupRef = useRef<THREE.Group>(null);
@@ -110,6 +122,7 @@ export function VoxelCharacter({
   const rotYRef = useRef(0);
   const keysRef = useRef<Record<string, boolean>>({});
   const lastPlateRef = useRef<string | null>(null);
+  const lastZoneRef = useRef<ActivePortfolioZone>(null);
   const resetAnimActiveRef = useRef(false);
   const hasFramedParkRef = useRef(false);
   const parkFrameElapsedRef = useRef(0);
@@ -306,6 +319,31 @@ export function VoxelCharacter({
     if (foundId !== lastPlateRef.current) {
       lastPlateRef.current = foundId;
       onTriggerPlate(foundPlate);
+    }
+
+    const px = playerPosRef.current.x;
+    const pz = playerPosRef.current.z;
+    let currentZone: ActivePortfolioZone = null;
+    if (px >= -7.4 && px <= 7.4 && pz >= -21.2 && pz <= -9.5) {
+      currentZone = 'projects';
+    } else if (px >= 8.2 && px <= 19.0 && pz >= -14.0 && pz <= -3.2) {
+      currentZone = 'certifications';
+    }
+    if (currentZone !== lastZoneRef.current) {
+      lastZoneRef.current = currentZone;
+      onZoneChange(currentZone);
+    }
+
+    const originPad = modalOriginPadRef.current;
+    if (originPad) {
+      const distFromOrigin = Math.hypot(
+        playerPosRef.current.x - originPad.position[0],
+        playerPosRef.current.z - originPad.position[1],
+      );
+      if (distFromOrigin > 2.2) {
+        modalOriginPadRef.current = null;
+        onAutoCloseModal();
+      }
     }
 
     // Smart Google Maps-style Camera Rig paired with OrbitControls

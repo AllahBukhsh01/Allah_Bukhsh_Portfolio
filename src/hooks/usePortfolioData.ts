@@ -72,6 +72,22 @@ export function usePortfolioData(): LivePortfolioState {
             availabilityStatus: String(
               d.availabilityStatus || PROFILE.availabilityStatus,
             ),
+            statusBadgeMode:
+              d.statusBadgeMode === 'open_to_work' || d.statusBadgeMode === 'hidden'
+                ? d.statusBadgeMode
+                : d.statusBadgeMode === 'company'
+                  ? 'company'
+                  : (PROFILE.statusBadgeMode ?? 'company'),
+            statusBadgeLabel:
+              typeof d.statusBadgeLabel === 'string'
+                ? d.statusBadgeLabel
+                : (PROFILE.statusBadgeLabel ?? 'Currently at'),
+            companyLogoUrl:
+              typeof d.companyLogoUrl === 'string' ? d.companyLogoUrl : '',
+            openToWorkBadgeUrl:
+              typeof d.openToWorkBadgeUrl === 'string'
+                ? d.openToWorkBadgeUrl
+                : '',
             email: String(d.email || PROFILE.email),
             phone: String(d.phone || PROFILE.phone),
             location: String(d.location || PROFILE.location),

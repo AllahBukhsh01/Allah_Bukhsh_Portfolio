@@ -12,6 +12,7 @@ import type { CameraMode } from './components/three/VoxelCharacter';
 import {
   getOrderedArcadeProjects,
   ZONE_PAGE_SIZE,
+  type ActivePortfolioZone,
   type PressurePlateTarget,
   type WalkAction,
 } from './components/three/VoxelLandmarks';
@@ -59,6 +60,7 @@ export default function App() {
   const [infoModal, setInfoModal] = useState<InfoModalType>(null);
   const [projectPage, setProjectPage] = useState(0);
   const [certPage, setCertPage] = useState(0);
+  const [activeZone, setActiveZone] = useState<ActivePortfolioZone>(null);
 
   useEffect(() => {
     const maxProjPage = Math.max(0, Math.ceil(portfolio.projects.length / ZONE_PAGE_SIZE) - 1);
@@ -96,6 +98,17 @@ export default function App() {
   const pendingActionRef = useRef<WalkAction | null>(null);
   const cameraModeRef = useRef<CameraMode>('follow');
   const rewardShownRef = useRef(false);
+  const modalOriginPadRef = useRef<{
+    position: [number, number];
+    kind: PressurePlateTarget['kind'];
+  } | null>(null);
+
+  const handleAutoCloseModal = useCallback(() => {
+    modalOriginPadRef.current = null;
+    setSelectedProject(null);
+    setSelectedCert(null);
+    setInfoModal(null);
+  }, []);
 
   const setMode = useCallback((mode: CameraMode) => {
     cameraModeRef.current = mode;
@@ -228,14 +241,37 @@ export default function App() {
   const executeAction = useCallback(
     (action: WalkAction) => {
       if (action.landmarkId) setActiveLandmark(action.landmarkId);
-      if (action.kind === 'skills') setInfoModal('skills');
-      else if (action.kind === 'project' && action.project)
+      if (action.kind === 'skills') {
+        modalOriginPadRef.current = {
+          position: [action.target[0], action.target[2]],
+          kind: 'skills',
+        };
+        setInfoModal('skills');
+      } else if (action.kind === 'project' && action.project) {
+        modalOriginPadRef.current = {
+          position: [action.target[0], action.target[2]],
+          kind: 'project',
+        };
         setSelectedProject(action.project);
-      else if (action.kind === 'cert' && action.cert)
+      } else if (action.kind === 'cert' && action.cert) {
+        modalOriginPadRef.current = {
+          position: [action.target[0], action.target[2]],
+          kind: 'cert',
+        };
         setSelectedCert(action.cert);
-      else if (action.kind === 'experience') setInfoModal('experience');
-      else if (action.kind === 'contact') setInfoModal('contact');
-      else if (action.kind === 'minigame') {
+      } else if (action.kind === 'experience') {
+        modalOriginPadRef.current = {
+          position: [action.target[0], action.target[2]],
+          kind: 'experience',
+        };
+        setInfoModal('experience');
+      } else if (action.kind === 'contact') {
+        modalOriginPadRef.current = {
+          position: [action.target[0], action.target[2]],
+          kind: 'contact',
+        };
+        setInfoModal('contact');
+      } else if (action.kind === 'minigame') {
         if (!parkActive) enterThemePark('explore');
       }
     },
@@ -311,18 +347,23 @@ export default function App() {
       setActivePlateId(plate.id);
       if (plate.kind === 'skills') {
         setActiveLandmark('skills');
+        modalOriginPadRef.current = { position: plate.position, kind: 'skills' };
         setInfoModal('skills');
       } else if (plate.kind === 'project' && plate.project) {
         setActiveLandmark('projects');
+        modalOriginPadRef.current = { position: plate.position, kind: 'project' };
         setSelectedProject(plate.project);
       } else if (plate.kind === 'cert' && plate.cert) {
         setActiveLandmark('certifications');
+        modalOriginPadRef.current = { position: plate.position, kind: 'cert' };
         setSelectedCert(plate.cert);
       } else if (plate.kind === 'experience') {
         setActiveLandmark('experience');
+        modalOriginPadRef.current = { position: plate.position, kind: 'experience' };
         setInfoModal('experience');
       } else if (plate.kind === 'contact') {
         setActiveLandmark('contact');
+        modalOriginPadRef.current = { position: plate.position, kind: 'contact' };
         setInfoModal('contact');
       } else if (plate.kind === 'minigame') {
         setActiveLandmark('minigame');
@@ -387,6 +428,10 @@ export default function App() {
         onProjectPageChange={setProjectPage}
         certPage={certPage}
         onCertPageChange={setCertPage}
+        modalOriginPadRef={modalOriginPadRef}
+        onAutoCloseModal={handleAutoCloseModal}
+        activeZone={activeZone}
+        onZoneChange={setActiveZone}
       />
 
       <MinimalHud
@@ -395,6 +440,7 @@ export default function App() {
         activeLandmark={activeLandmark}
         onTeleportToLandmark={handleTeleportToLandmark}
         onOpenAllProjects={() => {
+          modalOriginPadRef.current = null;
           setProjectPage(0);
           const ordered = getOrderedArcadeProjects(portfolio.projects);
           setSelectedProject(ordered[0] ?? null);
@@ -421,7 +467,10 @@ export default function App() {
         currentPage={projectPage}
         onPageChange={setProjectPage}
         onSelectProject={setSelectedProject}
-        onClose={() => setSelectedProject(null)}
+        onClose={() => {
+          modalOriginPadRef.current = null;
+          setSelectedProject(null);
+        }}
       />
 
       <CertGlassModal
@@ -431,7 +480,10 @@ export default function App() {
         currentPage={certPage}
         onPageChange={setCertPage}
         onSelectCert={setSelectedCert}
-        onClose={() => setSelectedCert(null)}
+        onClose={() => {
+          modalOriginPadRef.current = null;
+          setSelectedCert(null);
+        }}
       />
 
       <InfoGlassModal
@@ -440,7 +492,10 @@ export default function App() {
         skillGroups={portfolio.skillGroups}
         education={portfolio.education}
         experience={portfolio.experience}
-        onClose={() => setInfoModal(null)}
+        onClose={() => {
+          modalOriginPadRef.current = null;
+          setInfoModal(null);
+        }}
       />
 
       <VipRecruiterModal

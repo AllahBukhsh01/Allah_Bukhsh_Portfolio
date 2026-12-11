@@ -1,13 +1,21 @@
 import { useEffect, useState } from 'react';
 import {
+  BadgeCheck,
+  Briefcase,
+  Building2,
   DatabaseBackup,
+  EyeOff,
   RotateCcw,
   Save,
   Sparkles,
   Sun,
   UserCheck,
 } from 'lucide-react';
-import type { ProfileSettings, WorldConfig } from '../../data/portfolioData';
+import type {
+  ProfileSettings,
+  StatusBadgeMode,
+  WorldConfig,
+} from '../../data/portfolioData';
 import {
   saveProfileSettings,
   saveWorldConfig,
@@ -33,6 +41,10 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
     headline: profile.headline,
     summary: profile.summary,
     availabilityStatus: profile.availabilityStatus,
+    statusBadgeMode: profile.statusBadgeMode ?? 'company',
+    statusBadgeLabel: profile.statusBadgeLabel ?? 'Currently at',
+    companyLogoUrl: profile.companyLogoUrl ?? '',
+    openToWorkBadgeUrl: profile.openToWorkBadgeUrl ?? '',
     email: profile.email,
     phone: profile.phone,
     location: profile.location,
@@ -52,6 +64,10 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
       headline: profile.headline,
       summary: profile.summary,
       availabilityStatus: profile.availabilityStatus,
+      statusBadgeMode: profile.statusBadgeMode ?? 'company',
+      statusBadgeLabel: profile.statusBadgeLabel ?? 'Currently at',
+      companyLogoUrl: profile.companyLogoUrl ?? '',
+      openToWorkBadgeUrl: profile.openToWorkBadgeUrl ?? '',
       email: profile.email,
       phone: profile.phone,
       location: profile.location,
@@ -298,6 +314,117 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
               previewKind="file"
             />
           </div>
+        </div>
+      </div>
+
+      {/* Work Status Badge Section (3D Spawn Plaza Plaque) */}
+      <div className="p-5 rounded-2xl bg-white border border-stone-200 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-display font-bold text-slate-900 flex items-center gap-2">
+              <BadgeCheck className="w-4 h-4 text-teal-700" aria-hidden="true" />
+              Work Status Badge (Above 3D Name Wall)
+            </h3>
+            <p className="mt-0.5 text-xs text-slate-600">
+              Upload your Current Company Logo and Open to Work Badge, then toggle which one floats above your 3D name on Spawn Plaza.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3" role="radiogroup" aria-label="Active 3D Status Badge">
+          {(
+            [
+              {
+                id: 'company' as StatusBadgeMode,
+                title: 'Current Company Logo',
+                desc: 'Displays company logo & label above your 3D name',
+                icon: Building2,
+              },
+              {
+                id: 'open_to_work' as StatusBadgeMode,
+                title: 'Open to Work Badge',
+                desc: 'Displays hiring / open-to-work badge on Spawn Plaza',
+                icon: Briefcase,
+              },
+              {
+                id: 'hidden' as StatusBadgeMode,
+                title: 'Hide Status Badge',
+                desc: 'Shows only 3D name & role lettering on the wall',
+                icon: EyeOff,
+              },
+            ] as const
+          ).map((opt) => {
+            const Icon = opt.icon;
+            const checked = (form.statusBadgeMode ?? 'company') === opt.id;
+            return (
+              <label
+                key={opt.id}
+                className={`flex items-start gap-3 p-3.5 rounded-xl border transition-colors cursor-pointer ${
+                  checked
+                    ? 'border-teal-600 bg-teal-50/70'
+                    : 'border-stone-200 bg-stone-50/60 hover:border-stone-300'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="statusBadgeMode"
+                  value={opt.id}
+                  checked={checked}
+                  onChange={() => setForm({ ...form, statusBadgeMode: opt.id })}
+                  className="mt-1 accent-teal-600 cursor-pointer shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                    <Icon className="w-3.5 h-3.5 text-teal-700 shrink-0" aria-hidden="true" />
+                    <span>{opt.title}</span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-slate-500 leading-snug">
+                    {opt.desc}
+                  </p>
+                </div>
+              </label>
+            );
+          })}
+        </div>
+
+        <div className="max-w-md">
+          <label className="block text-xs font-semibold text-slate-700 mb-1">
+            Optional Short Status Label
+          </label>
+          <input
+            type="text"
+            maxLength={60}
+            value={form.statusBadgeLabel ?? ''}
+            onChange={(e) =>
+              setForm({ ...form, statusBadgeLabel: e.target.value })
+            }
+            placeholder='e.g. "Currently at" or "Status"'
+            className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-1">
+          <FileDropzone
+            label="Current Company Logo"
+            folder="status"
+            accept="image/png,image/jpeg,image/webp"
+            hint="Upload PNG/JPG/WebP logo (e.g., Arcana Info) or paste HTTPS URL"
+            value={form.companyLogoUrl ?? ''}
+            onChange={(url) => setForm({ ...form, companyLogoUrl: url })}
+            onToast={onToast}
+            previewKind="image"
+          />
+
+          <FileDropzone
+            label="Open to Work Badge"
+            folder="status"
+            accept="image/png,image/jpeg,image/webp"
+            hint="Upload PNG/JPG/WebP Open to Work graphic or paste HTTPS URL"
+            value={form.openToWorkBadgeUrl ?? ''}
+            onChange={(url) => setForm({ ...form, openToWorkBadgeUrl: url })}
+            onToast={onToast}
+            previewKind="image"
+          />
         </div>
       </div>
     </form>

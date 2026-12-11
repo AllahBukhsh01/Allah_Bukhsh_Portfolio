@@ -74,6 +74,7 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'name', 'role', 'headline', 'summary', 'availabilityStatus',
+          'statusBadgeMode', 'statusBadgeLabel', 'companyLogoUrl', 'openToWorkBadgeUrl',
           'email', 'phone', 'location', 'githubHandle', 'githubUrl',
           'linkedinUrl', 'resumePdfPath', 'avatarGlbUrl', 'githubBio', 'updatedAt'
         ]) &&
@@ -82,6 +83,10 @@ service cloud.firestore {
         isBoundedStr(data.headline, 240) &&
         isBoundedStr(data.summary, 4000) &&
         isBoundedStr(data.availabilityStatus, 120) &&
+        (!('statusBadgeMode' in data) || data.statusBadgeMode in ['company', 'open_to_work', 'hidden']) &&
+        (!('statusBadgeLabel' in data) || isBoundedStr(data.statusBadgeLabel, 60)) &&
+        (!('companyLogoUrl' in data) || isSafeMediaUrl(data.companyLogoUrl, 750000)) &&
+        (!('openToWorkBadgeUrl' in data) || isSafeMediaUrl(data.openToWorkBadgeUrl, 750000)) &&
         isNonEmptyStr(data.email, 180) &&
         isBoundedStr(data.phone, 60) &&
         isBoundedStr(data.location, 120) &&
