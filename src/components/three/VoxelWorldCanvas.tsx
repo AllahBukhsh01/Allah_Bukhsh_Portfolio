@@ -22,6 +22,7 @@ import { type CameraMode, VoxelCharacter } from './VoxelCharacter';
 import { MiniGameSystem, type CollectibleSpawn } from './MiniGameSystem';
 import { ThemeParkDecorations } from './ThemeParkDecorations';
 import { ThemeParkRides } from './ThemeParkRides';
+import { getResponsiveCameraMetrics } from './responsiveCamera';
 
 THREE.setConsoleFunction((type, message, ...params) => {
   if (
@@ -64,6 +65,10 @@ interface VoxelWorldCanvasProps {
   resetCamTick: number;
   onUserCameraInteract: () => void;
   onResumeFollow: () => void;
+  projectPage: number;
+  onProjectPageChange: (page: number) => void;
+  certPage: number;
+  onCertPageChange: (page: number) => void;
 }
 
 function detectSoftwareWebGL(): boolean {
@@ -98,6 +103,24 @@ function DaylightEnvironment() {
   return null;
 }
 
+function ResponsiveCameraRig({
+  paused,
+}: {
+  paused: boolean;
+}) {
+  const { camera, size } = useThree();
+  useEffect(() => {
+    if (paused) return;
+    const pCam = camera as THREE.PerspectiveCamera;
+    const { baseFov } = getResponsiveCameraMetrics(size.width, size.height);
+    if (Math.abs(pCam.fov - baseFov) > 0.1) {
+      pCam.fov = baseFov;
+      pCam.updateProjectionMatrix();
+    }
+  }, [camera, paused, size.width, size.height]);
+  return null;
+}
+
 export function VoxelWorldCanvas({
   profile,
   projects,
@@ -126,6 +149,10 @@ export function VoxelWorldCanvas({
   resetCamTick,
   onUserCameraInteract,
   onResumeFollow,
+  projectPage,
+  onProjectPageChange,
+  certPage,
+  onCertPageChange,
 }: VoxelWorldCanvasProps) {
   const [isMobile, setIsMobile] = useState(
     () => typeof window !== 'undefined' && window.innerWidth < 768,
@@ -134,6 +161,14 @@ export function VoxelWorldCanvas({
   const sunLightRef = useRef<THREE.DirectionalLight | null>(null);
   const controlsRef = useRef<ComponentRef<typeof OrbitControls> | null>(null);
   const isSoftwareGl = useMemo(() => detectSoftwareWebGL(), []);
+  const initialCam = useMemo(
+    () =>
+      getResponsiveCameraMetrics(
+        typeof window !== 'undefined' ? window.innerWidth : 1280,
+        typeof window !== 'undefined' ? window.innerHeight : 720,
+      ),
+    [],
+  );
 
   const pressurePlates = useMemo(
     () =>
@@ -141,8 +176,10 @@ export function VoxelWorldCanvas({
         projects,
         certifications,
         worldConfig.enableThemePark,
+        projectPage,
+        certPage,
       ),
-    [projects, certifications, worldConfig.enableThemePark],
+    [projects, certifications, worldConfig.enableThemePark, projectPage, certPage],
   );
 
   const isRiding = parkActive && parkAttraction !== 'explore';
@@ -181,7 +218,16 @@ export function VoxelWorldCanvas({
       <Canvas
         shadows={isSoftwareGl ? false : 'percentage'}
         dpr={isSoftwareGl ? 1 : isMobile ? [1, 1.5] : [1, 2]}
-        camera={{ position: [12.2, 10.6, 14.7], fov: 38, near: 0.5, far: 160 }}
+        camera={{
+          position: [
+            initialCam.followOffset[0],
+            initialCam.followOffset[1],
+            2.5 + initialCam.followOffset[2],
+          ],
+          fov: initialCam.baseFov,
+          near: 0.5,
+          far: 160,
+        }}
         gl={{
           antialias: !isSoftwareGl,
           powerPreference: 'high-performance',
@@ -199,6 +245,9 @@ export function VoxelWorldCanvas({
           });
         }}
       >
+        <ResponsiveCameraRig
+          paused={parkActive && (parkAttraction === 'coaster' || parkAttraction === 'ferris')}
+        />
         <color attach="background" args={['#CDE3F0']} />
         <fog attach="fog" args={['#D3E7F2', 52, 125]} />
 
@@ -281,6 +330,10 @@ export function VoxelWorldCanvas({
           worldConfig={worldConfig}
           activePlateId={activePlateId}
           miniGameActive={parkActive}
+          projectPage={projectPage}
+          onProjectPageChange={onProjectPageChange}
+          certPage={certPage}
+          onCertPageChange={onCertPageChange}
           onWalkAndTrigger={onWalkAndTrigger}
         />
 

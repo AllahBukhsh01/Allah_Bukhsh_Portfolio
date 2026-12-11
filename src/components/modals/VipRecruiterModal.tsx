@@ -66,7 +66,7 @@ export function VipRecruiterModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           onClick={onClose}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/35 p-4"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/35 p-2.5 sm:p-4"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.92, y: 12 }}
@@ -74,24 +74,24 @@ export function VipRecruiterModal({
             exit={{ opacity: 0, scale: 0.92, y: 12 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg rounded-3xl bg-[#FCFBF7]/98 border border-stone-200 shadow-2xl overflow-hidden"
+            className="w-[95vw] sm:w-full max-w-lg max-h-[85vh] flex flex-col rounded-3xl bg-[#FCFBF7]/98 border border-stone-200 shadow-2xl overflow-hidden"
           >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-stone-200/80 bg-white/80">
-              <div className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-teal-700">
-                <Sparkles className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
-                <span>AI Safari & Theme Park · Achievement Unlocked</span>
+            <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200/80 bg-white/80 shrink-0">
+              <div className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-teal-700 min-w-0 truncate">
+                <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-hidden="true" />
+                <span className="truncate">AI Safari & Theme Park · Unlocked</span>
               </div>
               <button
                 type="button"
                 onClick={onClose}
                 aria-label="Close modal"
-                className="inline-flex items-center justify-center w-8 h-8 rounded-xl border border-stone-200 text-slate-600 hover:bg-stone-100 cursor-pointer"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-stone-200 text-slate-600 hover:bg-stone-100 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-6 sm:p-8 space-y-5">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-5">
               <div className="p-5 rounded-2xl bg-gradient-to-br from-amber-50 via-teal-50 to-white border-2 border-amber-400/70">
                 <div className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-sm shrink-0">

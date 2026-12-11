@@ -58,18 +58,19 @@ export function ProjectedHtml({
     camera.getWorldDirection(_camDir);
 
     const isBehind = _delta.angleTo(_camDir) > Math.PI / 2;
-    const isVisible = !isBehind;
-    if (lastVisible.current !== isVisible) {
-      lastVisible.current = isVisible;
-      el.style.display = isVisible ? 'block' : 'none';
+    if (isBehind) {
+      if (lastVisible.current) {
+        lastVisible.current = false;
+        el.style.display = 'none';
+      }
+      return;
     }
-    if (!isVisible) return;
 
     const dist = _objPos.distanceTo(_camPos);
 
     _objPos.project(camera);
-    const x = _objPos.x * (size.width / 2) + size.width / 2;
-    const y = -(_objPos.y * (size.height / 2)) + size.height / 2;
+    let x = _objPos.x * (size.width / 2) + size.width / 2;
+    let y = -(_objPos.y * (size.height / 2)) + size.height / 2;
 
     let scale = 1;
     if (distanceFactor !== undefined) {
@@ -80,6 +81,44 @@ export function ProjectedHtml({
         const scaleFOV = 2 * Math.tan(vFOV / 2) * Math.max(0.01, dist);
         scale = distanceFactor / scaleFOV;
       }
+    }
+
+    const child = el.firstElementChild as HTMLElement | null;
+    const rawHalfW = ((child?.offsetWidth || 168) * scale) / 2;
+    const rawHalfH = ((child?.offsetHeight || 48) * scale) / 2;
+    const padX = Math.min(130, Math.max(48, rawHalfW + 10));
+    const padY = Math.min(54, Math.max(24, rawHalfH + 8));
+
+    // Hide badges that are genuinely far off-screen when zoomed in,
+    // while smoothly clamping edge badges inside the safe viewport area.
+    const outOfBounds =
+      x < -padX * 2.2 ||
+      x > size.width + padX * 2.2 ||
+      y < -padY * 2.5 ||
+      y > size.height + padY * 2.5;
+
+    if (outOfBounds) {
+      if (lastVisible.current) {
+        lastVisible.current = false;
+        el.style.display = 'none';
+      }
+      return;
+    }
+
+    if (!lastVisible.current) {
+      lastVisible.current = true;
+      el.style.display = 'block';
+    }
+
+    if (center) {
+      const minX = padX;
+      const maxX = Math.max(minX, size.width - padX);
+      const topSafe = size.width < 640 ? 68 : 74;
+      const bottomSafe = size.width < 640 ? 74 : 82;
+      const minY = Math.max(padY, topSafe);
+      const maxY = Math.max(minY, size.height - Math.max(padY, bottomSafe));
+      x = Math.min(maxX, Math.max(minX, x));
+      y = Math.min(maxY, Math.max(minY, y));
     }
 
     const A = (zIndexRange[1] - zIndexRange[0]) / (camera.far - camera.near);

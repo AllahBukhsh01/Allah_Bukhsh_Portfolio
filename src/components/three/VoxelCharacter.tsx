@@ -4,6 +4,7 @@ import type { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { type PressurePlateTarget } from './VoxelLandmarks';
 import { StylizedAvatar } from './StylizedAvatar';
+import { getResponsiveCameraMetrics } from './responsiveCamera';
 
 export type CameraMode = 'follow' | 'free' | 'overview' | 'park-frame';
 
@@ -100,7 +101,7 @@ export function VoxelCharacter({
   isSkyRide,
   avatarUrl,
 }: VoxelCharacterProps) {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const charGroupRef = useRef<THREE.Group>(null);
   const hoverBotRef = useRef<THREE.Group>(null);
   const targetMarkerRef = useRef<THREE.Mesh>(null);
@@ -318,6 +319,10 @@ export function VoxelCharacter({
       }
       prevCameraModeRef.current = cameraModeRef.current;
 
+      const camMetrics = getResponsiveCameraMetrics(size.width, size.height);
+      _overviewCamPos.set(...camMetrics.overviewCamPos);
+      _parkCamPos.set(...camMetrics.parkCamPos);
+
       if (cameraModeRef.current === 'overview') {
         resetAnimActiveRef.current = false;
         controls.target.x = THREE.MathUtils.damp(
@@ -364,7 +369,7 @@ export function VoxelCharacter({
           hasFramedParkRef.current = true;
         }
 
-        // One-time 0.8s smooth transition to [0, 26, 32] looking at [0, 0, 0] upon entering Theme Park Mode
+        // One-time 0.8s smooth transition to wide park overview upon entering Theme Park Mode
         if (!hasFramedParkRef.current) {
           parkFrameElapsedRef.current += dt;
           const tAlpha = 1 - Math.exp(-6.0 * dt);
@@ -393,10 +398,11 @@ export function VoxelCharacter({
         camera.position.add(_targetDelta);
 
         if (resetAnimActiveRef.current) {
+          const [offX, offY, offZ] = camMetrics.followOffset;
           _desiredResetCam.set(
-            playerPosRef.current.x + 12.2,
-            10.6,
-            playerPosRef.current.z + 12.2,
+            playerPosRef.current.x + offX,
+            offY,
+            playerPosRef.current.z + offZ,
           );
           camera.position.x = THREE.MathUtils.damp(
             camera.position.x,

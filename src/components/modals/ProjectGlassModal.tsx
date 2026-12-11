@@ -11,11 +11,18 @@ import {
 } from 'lucide-react';
 import type { ProjectItem } from '../../data/portfolioData';
 import { detectLiveDemoLink } from '../../lib/demoUrl';
+import {
+  getOrderedArcadeProjects,
+  getPagedSlice,
+  ZONE_PAGE_SIZE,
+} from '../three/VoxelLandmarks';
 
 interface ProjectGlassModalProps {
   project: ProjectItem | null;
   projects: ProjectItem[];
   githubHandle?: string;
+  currentPage: number;
+  onPageChange: (page: number) => void;
   onSelectProject: (project: ProjectItem) => void;
   onClose: () => void;
 }
@@ -24,6 +31,8 @@ export function ProjectGlassModal({
   project,
   projects,
   githubHandle = 'AllahBukhsh01',
+  currentPage,
+  onPageChange,
   onSelectProject,
   onClose,
 }: ProjectGlassModalProps) {
@@ -54,6 +63,26 @@ export function ProjectGlassModal({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [project, onClose]);
 
+  const orderedProjects = useMemo(
+    () => getOrderedArcadeProjects(projects),
+    [projects],
+  );
+  const {
+    slice: pageProjects,
+    currentPage: safePage,
+    totalPages,
+  } = useMemo(
+    () => getPagedSlice(orderedProjects, currentPage, ZONE_PAGE_SIZE),
+    [orderedProjects, currentPage],
+  );
+
+  const goToProjectPage = (nextPage: number) => {
+    const wrapped = (nextPage + totalPages) % totalPages;
+    onPageChange(wrapped);
+    const { slice } = getPagedSlice(orderedProjects, wrapped, ZONE_PAGE_SIZE);
+    if (slice[0]) onSelectProject(slice[0]);
+  };
+
   return (
     <AnimatePresence>
       {project && (
@@ -64,7 +93,7 @@ export function ProjectGlassModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           onClick={onClose}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/30 p-3 sm:p-6"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/30 p-2.5 sm:p-6"
         >
           <motion.div
             key={project.id}
@@ -76,11 +105,11 @@ export function ProjectGlassModal({
             className={`relative flex flex-col overflow-hidden rounded-3xl bg-[#FCFBF7]/96 border border-stone-200/90 shadow-2xl transition-all ${
               isFullscreen
                 ? 'w-full h-full max-w-none max-h-none'
-                : 'w-full max-w-5xl max-h-[90vh]'
+                : 'w-[95vw] sm:w-full max-w-5xl max-h-[85vh]'
             }`}
           >
             {/* Header */}
-            <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-4 border-b border-stone-200/80 bg-white/80">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200/80 bg-white/80">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 text-xs font-mono text-slate-500">
                   <span style={{ color: project.accentColor }}>
@@ -130,7 +159,7 @@ export function ProjectGlassModal({
                   type="button"
                   onClick={() => setIsFullscreen((v) => !v)}
                   aria-label={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-stone-200 text-slate-600 hover:text-slate-900 hover:bg-stone-100 cursor-pointer"
+                  className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-stone-200 text-slate-600 hover:text-slate-900 hover:bg-stone-100 cursor-pointer"
                 >
                   {isFullscreen ? (
                     <Minimize2 className="w-4 h-4" />
@@ -143,32 +172,58 @@ export function ProjectGlassModal({
                   type="button"
                   onClick={onClose}
                   aria-label="Close modal"
-                  className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-stone-200 text-slate-600 hover:text-slate-900 hover:bg-stone-100 cursor-pointer"
+                  className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-stone-200 text-slate-600 hover:text-slate-900 hover:bg-stone-100 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
 
-            {/* Quick Project Selector Bar across all live projects */}
-            <div className="flex items-center gap-1.5 px-6 py-2.5 border-b border-stone-200/70 bg-stone-50/90 overflow-x-auto">
-              {projects.map((item) => {
-                const active = item.id === project.id;
-                return (
+            {/* Quick Paginated Project Selector Bar (5 per page synced with 3D Arcade) */}
+            <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-2 border-b border-stone-200/70 bg-stone-50/90">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                {pageProjects.map((item) => {
+                  const active = item.id === project.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectProject(item)}
+                      className={`min-h-[34px] px-3 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        active
+                          ? 'bg-teal-600 text-white'
+                          : 'bg-white border border-stone-200 text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {item.title}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {totalPages > 1 && (
+                <div className="inline-flex items-center gap-1 shrink-0 pl-2 border-l border-stone-200">
                   <button
-                    key={item.id}
                     type="button"
-                    onClick={() => onSelectProject(item)}
-                    className={`px-3 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      active
-                        ? 'bg-teal-600 text-white'
-                        : 'bg-white border border-stone-200 text-slate-600 hover:text-slate-900'
-                    }`}
+                    onClick={() => goToProjectPage(safePage - 1)}
+                    aria-label="Previous project page"
+                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white border border-stone-200 text-slate-700 hover:bg-teal-600 hover:text-white text-xs font-bold transition-colors cursor-pointer"
                   >
-                    {item.title}
+                    ◀
                   </button>
-                );
-              })}
+                  <span className="px-1.5 text-[11px] font-mono font-semibold text-slate-600 whitespace-nowrap tabular-nums">
+                    Page {safePage + 1} / {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => goToProjectPage(safePage + 1)}
+                    aria-label="Next project page"
+                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white border border-stone-200 text-slate-700 hover:bg-teal-600 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    ▶
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Body */}

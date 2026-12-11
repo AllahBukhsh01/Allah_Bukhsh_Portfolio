@@ -70,7 +70,7 @@ export function InfoGlassModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           onClick={onClose}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/30 p-4 sm:p-8"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/30 p-2.5 sm:p-6"
         >
           <motion.div
             key={type}
@@ -79,19 +79,19 @@ export function InfoGlassModal({
             exit={{ opacity: 0, scale: 0.95, y: 12 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-3xl bg-[#FCFBF7]/96 border border-stone-200 shadow-2xl overflow-hidden"
+            className="w-[95vw] sm:w-full max-w-3xl max-h-[85vh] flex flex-col rounded-3xl bg-[#FCFBF7]/96 border border-stone-200 shadow-2xl overflow-hidden"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-stone-200/80 bg-white/80">
-              <div>
-                <p className="text-xs font-mono text-teal-700">
+            <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200/80 bg-white/80">
+              <div className="min-w-0">
+                <p className="text-xs font-mono text-teal-700 truncate">
                   {type === 'skills'
                     ? 'AI Lab & Tech Tower'
                     : type === 'experience'
                       ? 'Career Bridge'
                       : 'Scenic Overlook Mailbox'}
                 </p>
-                <h3 className="text-xl font-display font-bold text-slate-900">
+                <h3 className="text-lg sm:text-xl font-display font-bold text-slate-900 truncate">
                   {type === 'skills'
                     ? 'Technical Stack & Education'
                     : type === 'experience'
@@ -104,14 +104,14 @@ export function InfoGlassModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close modal"
-                className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-stone-200 text-slate-600 hover:text-slate-900 hover:bg-stone-100 cursor-pointer"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-stone-200 text-slate-600 hover:text-slate-900 hover:bg-stone-100 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Body */}
-            <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-6">
+            <div className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-6">
               {type === 'skills' && (
                 <>
                   <p className="text-sm text-slate-600 leading-relaxed">

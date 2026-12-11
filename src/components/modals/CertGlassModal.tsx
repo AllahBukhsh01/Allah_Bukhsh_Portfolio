@@ -1,12 +1,15 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Award, ChevronLeft, ChevronRight, ExternalLink, X } from 'lucide-react';
 import type { CertificationItem } from '../../data/portfolioData';
+import { getPagedSlice, ZONE_PAGE_SIZE } from '../three/VoxelLandmarks';
 
 interface CertGlassModalProps {
   cert: CertificationItem | null;
   certifications: CertificationItem[];
   recipientName: string;
+  currentPage: number;
+  onPageChange: (page: number) => void;
   onSelectCert: (cert: CertificationItem) => void;
   onClose: () => void;
 }
@@ -15,6 +18,8 @@ export function CertGlassModal({
   cert,
   certifications,
   recipientName,
+  currentPage,
+  onPageChange,
   onSelectCert,
   onClose,
 }: CertGlassModalProps) {
@@ -46,6 +51,31 @@ export function CertGlassModal({
         )
       : -1;
 
+  const {
+    slice: pageCerts,
+    currentPage: safePage,
+    totalPages,
+  } = useMemo(
+    () => getPagedSlice(certifications, currentPage, ZONE_PAGE_SIZE),
+    [certifications, currentPage],
+  );
+
+  const selectCertWithSync = (nextCert: CertificationItem) => {
+    const idx = certifications.findIndex((c) => c.id === nextCert.id);
+    if (idx >= 0) {
+      const targetPage = Math.floor(idx / ZONE_PAGE_SIZE);
+      if (targetPage !== safePage) onPageChange(targetPage);
+    }
+    onSelectCert(nextCert);
+  };
+
+  const goToCertPage = (nextPage: number) => {
+    const wrapped = (nextPage + totalPages) % totalPages;
+    onPageChange(wrapped);
+    const { slice } = getPagedSlice(certifications, wrapped, ZONE_PAGE_SIZE);
+    if (slice[0]) onSelectCert(slice[0]);
+  };
+
   return (
     <AnimatePresence>
       {cert && (
@@ -56,7 +86,7 @@ export function CertGlassModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           onClick={onClose}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/30 p-4 sm:p-8"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/30 p-2.5 sm:p-6"
         >
           <motion.div
             key={cert.id}
@@ -65,9 +95,9 @@ export function CertGlassModal({
             exit={{ opacity: 0, scale: 0.94 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-3xl bg-[#FCFBF7]/96 border border-stone-200 shadow-2xl overflow-hidden"
+            className="w-[95vw] sm:w-full max-w-2xl max-h-[85vh] flex flex-col rounded-3xl bg-[#FCFBF7]/96 border border-stone-200 shadow-2xl overflow-hidden"
           >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-stone-200/80 bg-white/80">
+            <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200/80 bg-white/80">
               <div className="text-xs font-mono text-slate-500 tabular-nums">
                 Hall of Fame Pavilion · {currentIdx + 1} / {Math.max(1, certifications.length)}
               </div>
@@ -75,13 +105,60 @@ export function CertGlassModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close certificate"
-                className="inline-flex items-center justify-center w-8 h-8 rounded-xl border border-stone-200 text-slate-600 hover:text-slate-900 hover:bg-stone-100 cursor-pointer"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-stone-200 text-slate-600 hover:text-slate-900 hover:bg-stone-100 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-6 sm:p-8 overflow-y-auto">
+            {/* Paginated Pavilion Selector Bar (5 per page synced with 3D Stands) */}
+            <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-2 border-b border-stone-200/70 bg-stone-50/90">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+                {pageCerts.map((item) => {
+                  const active = item.id === cert.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => onSelectCert(item)}
+                      className={`min-h-[34px] px-3 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                        active
+                          ? 'bg-teal-600 text-white'
+                          : 'bg-white border border-stone-200 text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {item.title}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {totalPages > 1 && (
+                <div className="inline-flex items-center gap-1 shrink-0 pl-2 border-l border-stone-200">
+                  <button
+                    type="button"
+                    onClick={() => goToCertPage(safePage - 1)}
+                    aria-label="Previous certifications page"
+                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white border border-stone-200 text-slate-700 hover:bg-teal-600 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    ◀
+                  </button>
+                  <span className="px-1.5 text-[11px] font-mono font-semibold text-slate-600 whitespace-nowrap tabular-nums">
+                    Page {safePage + 1} / {totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => goToCertPage(safePage + 1)}
+                    aria-label="Next certifications page"
+                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white border border-stone-200 text-slate-700 hover:bg-teal-600 hover:text-white text-xs font-bold transition-colors cursor-pointer"
+                  >
+                    ▶
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="p-4 sm:p-8 overflow-y-auto">
               {cert.imageUrl ? (
                 <div
                   className="rounded-2xl border-2 bg-white overflow-hidden shadow-sm"
@@ -178,14 +255,14 @@ export function CertGlassModal({
                   <button
                     type="button"
                     onClick={() =>
-                      onSelectCert(
+                      selectCertWithSync(
                         certifications[
                           (currentIdx - 1 + certifications.length) %
                             certifications.length
                         ],
                       )
                     }
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-stone-200 bg-white text-xs font-medium text-slate-700 hover:bg-stone-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl border border-stone-200 bg-white text-xs font-medium text-slate-700 hover:bg-stone-50 cursor-pointer"
                   >
                     <ChevronLeft className="w-4 h-4" aria-hidden="true" />
                     Previous
@@ -193,11 +270,11 @@ export function CertGlassModal({
                   <button
                     type="button"
                     onClick={() =>
-                      onSelectCert(
+                      selectCertWithSync(
                         certifications[(currentIdx + 1) % certifications.length],
                       )
                     }
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-stone-200 bg-white text-xs font-medium text-slate-700 hover:bg-stone-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[40px] px-4 py-2 rounded-xl border border-stone-200 bg-white text-xs font-medium text-slate-700 hover:bg-stone-50 cursor-pointer"
                   >
                     Next
                     <ChevronRight className="w-4 h-4" aria-hidden="true" />

@@ -43,20 +43,25 @@ interface VoxelLandmarksProps {
   worldConfig: WorldConfig;
   activePlateId: string | null;
   miniGameActive: boolean;
+  projectPage: number;
+  onProjectPageChange: (page: number) => void;
+  certPage: number;
+  onCertPageChange: (page: number) => void;
   onWalkAndTrigger: (action: WalkAction) => void;
 }
+
+export const ZONE_PAGE_SIZE = 5;
 
 export const FEATURED_KIOSK_LAYOUT: {
   kioskPos: [number, number, number];
   platePos: [number, number];
   rotY: number;
 }[] = [
-  { kioskPos: [-5.0, 0, -12.8], platePos: [-3.5, -12.8], rotY: Math.PI / 2.6 },
-  { kioskPos: [-3.8, 0, -17.2], platePos: [-2.8, -15.8], rotY: Math.PI / 5 },
-  { kioskPos: [-1.4, 0, -18.8], platePos: [-1.4, -17.1], rotY: 0.08 },
-  { kioskPos: [1.4, 0, -18.8], platePos: [1.4, -17.1], rotY: -0.08 },
-  { kioskPos: [3.8, 0, -17.2], platePos: [2.8, -15.8], rotY: -Math.PI / 5 },
-  { kioskPos: [5.0, 0, -12.8], platePos: [3.5, -12.8], rotY: -Math.PI / 2.6 },
+  { kioskPos: [-4.8, 0, -13.2], platePos: [-3.4, -13.1], rotY: Math.PI / 2.8 },
+  { kioskPos: [-3.1, 0, -17.4], platePos: [-2.3, -15.8], rotY: Math.PI / 5.5 },
+  { kioskPos: [0.0, 0, -18.8], platePos: [0.0, -16.9], rotY: 0 },
+  { kioskPos: [3.1, 0, -17.4], platePos: [2.3, -15.8], rotY: -Math.PI / 5.5 },
+  { kioskPos: [4.8, 0, -13.2], platePos: [3.4, -13.1], rotY: -Math.PI / 2.8 },
 ];
 
 export const CERT_STAND_LAYOUT: {
@@ -64,29 +69,45 @@ export const CERT_STAND_LAYOUT: {
   platePos: [number, number];
   rotY: number;
 }[] = [
-  { standPos: [10.4, 0, -6.2], platePos: [11.6, -6.6], rotY: Math.PI / 2.2 },
-  { standPos: [10.4, 0, -9.2], platePos: [11.6, -9.0], rotY: Math.PI / 3 },
-  { standPos: [12.3, 0, -11.4], platePos: [12.6, -10.1], rotY: 0.15 },
-  { standPos: [14.7, 0, -11.4], platePos: [14.4, -10.1], rotY: -0.15 },
-  { standPos: [16.6, 0, -9.2], platePos: [15.4, -9.0], rotY: -Math.PI / 3 },
-  { standPos: [16.6, 0, -6.2], platePos: [15.4, -6.6], rotY: -Math.PI / 2.2 },
+  { standPos: [10.4, 0, -6.4], platePos: [11.7, -6.8], rotY: Math.PI / 2.4 },
+  { standPos: [10.8, 0, -9.8], platePos: [11.9, -9.2], rotY: Math.PI / 4 },
+  { standPos: [13.5, 0, -11.4], platePos: [13.5, -9.9], rotY: 0 },
+  { standPos: [16.2, 0, -9.8], platePos: [15.1, -9.2], rotY: -Math.PI / 4 },
+  { standPos: [16.6, 0, -6.4], platePos: [15.3, -6.8], rotY: -Math.PI / 2.4 },
 ];
 
-export function selectFeaturedArcadeProjects(projects: ProjectItem[]): ProjectItem[] {
+export function getOrderedArcadeProjects(projects: ProjectItem[]): ProjectItem[] {
   const featured = projects.filter((p) => p.featured);
-  if (featured.length >= 6) return featured.slice(0, 6);
   const featuredIds = new Set(featured.map((p) => p.id));
   const rest = projects.filter((p) => !featuredIds.has(p.id));
-  return [...featured, ...rest].slice(0, 6);
+  return [...featured, ...rest];
+}
+
+export function getPagedSlice<T>(
+  items: T[],
+  page: number,
+  pageSize = ZONE_PAGE_SIZE,
+): { slice: T[]; currentPage: number; totalPages: number } {
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+  const currentPage = Math.max(0, Math.min(page, totalPages - 1));
+  const start = currentPage * pageSize;
+  return {
+    slice: items.slice(start, start + pageSize),
+    currentPage,
+    totalPages,
+  };
 }
 
 export function buildPressurePlates(
   projects: ProjectItem[],
   certifications: CertificationItem[],
   enableThemePark: boolean,
+  projectPage = 0,
+  certPage = 0,
 ): PressurePlateTarget[] {
-  const arcadeProjects = selectFeaturedArcadeProjects(projects);
-  const pavilionCerts = certifications.slice(0, 6);
+  const orderedProjects = getOrderedArcadeProjects(projects);
+  const { slice: arcadeProjects } = getPagedSlice(orderedProjects, projectPage, ZONE_PAGE_SIZE);
+  const { slice: pavilionCerts } = getPagedSlice(certifications, certPage, ZONE_PAGE_SIZE);
 
   const plates: PressurePlateTarget[] = [
     {
@@ -205,6 +226,51 @@ function ZoneSignpost({
           {subtitle}
         </span>
       </button>
+    </ProjectedHtml>
+  );
+}
+
+function ZonePageSwitcher({
+  position,
+  currentPage,
+  totalPages,
+  onPageChange,
+  labelPrefix,
+}: {
+  position: [number, number, number];
+  currentPage: number;
+  totalPages: number;
+  onPageChange: (nextPage: number) => void;
+  labelPrefix: string;
+}) {
+  if (totalPages <= 1) return null;
+
+  return (
+    <ProjectedHtml position={position} center distanceFactor={14} zIndexRange={[12, 0]}>
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="inline-flex items-center gap-1 px-1.5 py-1 rounded-xl bg-white/94 border border-teal-500/40 shadow-md"
+      >
+        <button
+          type="button"
+          onClick={() => onPageChange((currentPage - 1 + totalPages) % totalPages)}
+          aria-label={`Previous ${labelPrefix} page`}
+          className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-stone-100 hover:bg-teal-600 hover:text-white text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+        >
+          ◀
+        </button>
+        <span className="px-2 text-[11px] font-mono font-semibold text-slate-700 whitespace-nowrap tabular-nums">
+          Page {currentPage + 1} / {totalPages}
+        </span>
+        <button
+          type="button"
+          onClick={() => onPageChange((currentPage + 1) % totalPages)}
+          aria-label={`Next ${labelPrefix} page`}
+          className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-stone-100 hover:bg-teal-600 hover:text-white text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+        >
+          ▶
+        </button>
+      </div>
     </ProjectedHtml>
   );
 }
@@ -344,8 +410,8 @@ function SpawnPlazaSignage({
   const nameMeshRef = useRef<THREE.InstancedMesh>(null);
   const roleMeshRef = useRef<THREE.InstancedMesh>(null);
 
-  const safeName = (name || 'ALLAH BUKHSH').toUpperCase().slice(0, 18);
-  const safeRole = (role || 'AI ENGINEER').toUpperCase().slice(0, 22);
+  const safeName = (name || 'ALLAH BUKHSH').trim().toUpperCase().slice(0, 42);
+  const safeRole = (role || 'AI ENGINEER').trim().toUpperCase().slice(0, 48);
 
   const nameLayout = useMemo(
     () => buildVoxelTextPositions(safeName, 0.145),
@@ -355,6 +421,19 @@ function SpawnPlazaSignage({
     () => buildVoxelTextPositions(safeRole, 0.105),
     [safeRole],
   );
+
+  // Side pillars sit at x = ±3.95 with radius 0.28 -> max clear span is ~7.34 units.
+  // Scale long names/headlines down dynamically so text stays cleanly framed inside the wall.
+  const maxNameWallWidth = 6.5;
+  const maxRoleWallWidth = 6.8;
+  const nameScale =
+    nameLayout.totalWidth > 0
+      ? Math.min(1, maxNameWallWidth / nameLayout.totalWidth)
+      : 1;
+  const roleScale =
+    roleLayout.totalWidth > 0
+      ? Math.min(1, maxRoleWallWidth / roleLayout.totalWidth)
+      : 1;
 
   const { nameGeo, roleGeo } = useMemo(() => {
     const nGeo = new RoundedBoxGeometry(0.136, 0.136, 0.25, 2, 0.025);
@@ -429,26 +508,28 @@ function SpawnPlazaSignage({
         </group>
       ))}
 
-      {/* 3D Beveled Letters: Name */}
+      {/* 3D Beveled Letters: Name (Auto-Fitted) */}
       {nameLayout.blocks.length > 0 && (
         <instancedMesh
           key={`name-inst-${safeName}`}
           ref={nameMeshRef}
           args={[nameGeo, undefined, nameLayout.blocks.length]}
-          position={[0, 1.52, 0.1]}
+          position={[0, 1.5 + (1 - nameScale) * 0.16, 0.1]}
+          scale={[nameScale, nameScale, 1]}
           castShadow
         >
           <meshStandardMaterial color={accentColor} roughness={0.42} />
         </instancedMesh>
       )}
 
-      {/* Warm Terracotta 3D Beveled Letters: Role */}
+      {/* Warm Terracotta 3D Beveled Letters: Role (Auto-Fitted) */}
       {roleLayout.blocks.length > 0 && (
         <instancedMesh
           key={`role-inst-${safeRole}`}
           ref={roleMeshRef}
           args={[roleGeo, undefined, roleLayout.blocks.length]}
-          position={[0, 0.85, 0.15]}
+          position={[0, 0.85 + (1 - roleScale) * 0.12, 0.15]}
+          scale={[roleScale, roleScale, 1]}
           castShadow
         >
           <meshStandardMaterial color="#C95B42" roughness={0.48} />
@@ -875,16 +956,33 @@ export function VoxelLandmarks({
   worldConfig,
   activePlateId,
   miniGameActive,
+  projectPage,
+  onProjectPageChange,
+  certPage,
+  onCertPageChange,
   onWalkAndTrigger,
 }: VoxelLandmarksProps) {
-  const featuredProjects = useMemo(
-    () => selectFeaturedArcadeProjects(projects),
+  const orderedProjects = useMemo(
+    () => getOrderedArcadeProjects(projects),
     [projects],
   );
-  const displayedCerts = useMemo(
-    () => certifications.slice(0, 6),
-    [certifications],
+  const {
+    slice: visibleProjects,
+    currentPage: safeProjectPage,
+    totalPages: totalProjectPages,
+  } = useMemo(
+    () => getPagedSlice(orderedProjects, projectPage, ZONE_PAGE_SIZE),
+    [orderedProjects, projectPage],
   );
+  const {
+    slice: displayedCerts,
+    currentPage: safeCertPage,
+    totalPages: totalCertPages,
+  } = useMemo(
+    () => getPagedSlice(certifications, certPage, ZONE_PAGE_SIZE),
+    [certifications, certPage],
+  );
+
   const expSubtitle = useMemo(() => {
     const names = experience.slice(0, 2).map((e) => e.company);
     return names.length > 0 ? names.join(' · ') : 'Career Timeline';
@@ -912,7 +1010,7 @@ export function VoxelLandmarks({
         }
       />
 
-      {/* 3. Project Arcade Exhibition Kiosks */}
+      {/* 3. Project Arcade Exhibition Kiosks (Max 5 per page) */}
       <ZoneSignpost
         position={[0, 4.1, -14.8]}
         label="🚀 Projects Arcade"
@@ -925,8 +1023,15 @@ export function VoxelLandmarks({
           })
         }
       />
+      <ZonePageSwitcher
+        position={[0, 1.15, -11.4]}
+        currentPage={safeProjectPage}
+        totalPages={totalProjectPages}
+        onPageChange={onProjectPageChange}
+        labelPrefix="projects"
+      />
       <group>
-        {featuredProjects.map((proj, idx) => (
+        {visibleProjects.map((proj, idx) => (
           <ProjectKioskStand
             key={proj.id}
             project={proj}
@@ -950,7 +1055,7 @@ export function VoxelLandmarks({
         ))}
       </group>
 
-      {/* 4. Hall of Fame Monument (Certifications) */}
+      {/* 4. Hall of Fame Monument (Certifications, Max 5 per page) */}
       <ZoneSignpost
         position={[13.5, 4.8, -12.6]}
         label="🏆 Certifications Pavilion"
@@ -962,6 +1067,13 @@ export function VoxelLandmarks({
             landmarkId: 'certifications',
           })
         }
+      />
+      <ZonePageSwitcher
+        position={[13.5, 1.15, -5.0]}
+        currentPage={safeCertPage}
+        totalPages={totalCertPages}
+        onPageChange={onCertPageChange}
+        labelPrefix="certifications"
       />
       <group position={[13.5, 0, -8.5]}>
         {[-1.4, 1.4].map((x) => (

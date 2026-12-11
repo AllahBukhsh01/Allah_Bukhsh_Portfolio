@@ -10,6 +10,8 @@ import { usePortfolioData } from './hooks/usePortfolioData';
 import { VoxelWorldCanvas } from './components/three/VoxelWorldCanvas';
 import type { CameraMode } from './components/three/VoxelCharacter';
 import {
+  getOrderedArcadeProjects,
+  ZONE_PAGE_SIZE,
   type PressurePlateTarget,
   type WalkAction,
 } from './components/three/VoxelLandmarks';
@@ -55,6 +57,21 @@ export default function App() {
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const [selectedCert, setSelectedCert] = useState<CertificationItem | null>(null);
   const [infoModal, setInfoModal] = useState<InfoModalType>(null);
+  const [projectPage, setProjectPage] = useState(0);
+  const [certPage, setCertPage] = useState(0);
+
+  useEffect(() => {
+    const maxProjPage = Math.max(0, Math.ceil(portfolio.projects.length / ZONE_PAGE_SIZE) - 1);
+    setProjectPage((prev) => Math.min(prev, maxProjPage));
+  }, [portfolio.projects.length]);
+
+  useEffect(() => {
+    const maxCertPage = Math.max(
+      0,
+      Math.ceil(portfolio.certifications.length / ZONE_PAGE_SIZE) - 1,
+    );
+    setCertPage((prev) => Math.min(prev, maxCertPage));
+  }, [portfolio.certifications.length]);
 
   // AI Safari & Theme Park State
   const [parkActive, setParkActive] = useState(false);
@@ -366,6 +383,10 @@ export default function App() {
         resetCamTick={resetCamTick}
         onUserCameraInteract={handleUserCameraInteract}
         onResumeFollow={handleResumeFollow}
+        projectPage={projectPage}
+        onProjectPageChange={setProjectPage}
+        certPage={certPage}
+        onCertPageChange={setCertPage}
       />
 
       <MinimalHud
@@ -373,9 +394,11 @@ export default function App() {
         worldConfig={portfolio.worldConfig}
         activeLandmark={activeLandmark}
         onTeleportToLandmark={handleTeleportToLandmark}
-        onOpenAllProjects={() =>
-          setSelectedProject(portfolio.projects[0] ?? null)
-        }
+        onOpenAllProjects={() => {
+          setProjectPage(0);
+          const ordered = getOrderedArcadeProjects(portfolio.projects);
+          setSelectedProject(ordered[0] ?? null);
+        }}
         onOpenAdmin={() => navigateTo('/admin')}
         parkActive={parkActive}
         parkAttraction={parkAttraction}
@@ -395,6 +418,8 @@ export default function App() {
         project={selectedProject}
         projects={portfolio.projects}
         githubHandle={portfolio.profile.githubHandle}
+        currentPage={projectPage}
+        onPageChange={setProjectPage}
         onSelectProject={setSelectedProject}
         onClose={() => setSelectedProject(null)}
       />
@@ -403,6 +428,8 @@ export default function App() {
         cert={selectedCert}
         certifications={portfolio.certifications}
         recipientName={portfolio.profile.name}
+        currentPage={certPage}
+        onPageChange={setCertPage}
         onSelectCert={setSelectedCert}
         onClose={() => setSelectedCert(null)}
       />

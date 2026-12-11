@@ -5,6 +5,7 @@ import { ProjectedHtml } from './ProjectedHtml';
 import * as THREE from 'three';
 import type { ParkAttractionId } from '../../data/portfolioData';
 import { SeatedVoxelExplorer } from './ThemeParkDecorations';
+import { getResponsiveCameraMetrics } from './responsiveCamera';
 
 const WALKABLE_ZONES: [number, number, number, number][] = [
   [-5.2, 5.2, -5.2, 5.2],
@@ -53,7 +54,7 @@ function VoxelRollerCoaster({
   onCompleteLoop: () => void;
   avatarUrl?: string | null;
 }) {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const cartRef = useRef<THREE.Group>(null);
   const windGroupRef = useRef<THREE.Group>(null);
   const tiesMeshRef = useRef<THREE.InstancedMesh>(null);
@@ -173,9 +174,10 @@ function VoxelRollerCoaster({
     }
   }, [tieFrames]);
 
-  // Widen FOV to 60 while riding the coaster for cinematic island vista, restore 38 on exit
+  // Widen FOV to 60 while riding the coaster for cinematic island vista, restore responsive FOV on exit
   useEffect(() => {
     const pCam = camera as THREE.PerspectiveCamera;
+    const { baseFov } = getResponsiveCameraMetrics(size.width, size.height);
     if (isRiding) {
       loopAccumRef.current = 0;
       loopCompletedRef.current = false;
@@ -183,17 +185,17 @@ function VoxelRollerCoaster({
         pCam.fov = 60;
         pCam.updateProjectionMatrix();
       }
-    } else if (pCam.fov !== 38) {
-      pCam.fov = 38;
+    } else if (pCam.fov !== baseFov) {
+      pCam.fov = baseFov;
       pCam.updateProjectionMatrix();
     }
     return () => {
-      if (pCam.fov !== 38) {
-        pCam.fov = 38;
+      if (isRiding && pCam.fov !== baseFov) {
+        pCam.fov = baseFov;
         pCam.updateProjectionMatrix();
       }
     };
-  }, [camera, isRiding]);
+  }, [camera, isRiding, size.width, size.height]);
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -726,7 +728,7 @@ function GiantFerrisWheel({
   onSelectRide: () => void;
   avatarUrl?: string | null;
 }) {
-  const { camera } = useThree();
+  const { camera, size } = useThree();
   const standRef = useRef<THREE.Group>(null);
   const wheelRef = useRef<THREE.Group>(null);
   const gondolaRefs = useRef<(THREE.Group | null)[]>([]);
@@ -747,22 +749,23 @@ function GiantFerrisWheel({
 
   useEffect(() => {
     const pCam = camera as THREE.PerspectiveCamera;
+    const { baseFov } = getResponsiveCameraMetrics(size.width, size.height);
     if (isRiding) {
       if (pCam.fov !== 52) {
         pCam.fov = 52;
         pCam.updateProjectionMatrix();
       }
-    } else if (pCam.fov !== 38) {
-      pCam.fov = 38;
+    } else if (pCam.fov !== baseFov) {
+      pCam.fov = baseFov;
       pCam.updateProjectionMatrix();
     }
     return () => {
-      if (pCam.fov !== 38) {
-        pCam.fov = 38;
+      if (isRiding && pCam.fov !== baseFov) {
+        pCam.fov = baseFov;
         pCam.updateProjectionMatrix();
       }
     };
-  }, [camera, isRiding]);
+  }, [camera, isRiding, size.width, size.height]);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
