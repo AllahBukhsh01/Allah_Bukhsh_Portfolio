@@ -1,0 +1,282 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // Helper Functions
+    // =========================================================================
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'allahbukhsh822@gmail.com' &&
+          request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() > 0 &&
+        id.size() <= 128 &&
+        id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    function isNonEmptyStr(val, maxLen) {
+      return val is string && val.size() > 0 && val.size() <= maxLen;
+    }
+
+    function isBoundedStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isSafeHttpOrRelativeUrl(val, maxLen) {
+      return val is string &&
+        val.size() <= maxLen &&
+        (val == '' ||
+          val.matches('^https?://.*') ||
+          val.matches('^/assets/.*'));
+    }
+
+    function isSafeMediaUrl(val, maxLen) {
+      return val is string &&
+        val.size() <= maxLen &&
+        (val == '' ||
+          val.matches('^https?://.*') ||
+          val.matches('^/assets/.*') ||
+          val.matches('^data:image/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    function isSafeHexColor(val) {
+      return val is string && val.matches('^#[0-9A-Fa-f]{6}$');
+    }
+
+    // =========================================================================
+    // Domain Validators
+    // =========================================================================
+
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'createdAt']) &&
+        isNonEmptyStr(data.email, 200) &&
+        data.role == 'admin' &&
+        data.createdAt == request.time;
+    }
+
+    function isValidProfile(data) {
+      return data.keys().hasAll([
+          'name', 'role', 'headline', 'summary', 'availabilityStatus',
+          'email', 'phone', 'location', 'githubHandle', 'githubUrl',
+          'linkedinUrl', 'resumePdfPath', 'avatarGlbUrl', 'githubBio', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'role', 'headline', 'summary', 'availabilityStatus',
+          'email', 'phone', 'location', 'githubHandle', 'githubUrl',
+          'linkedinUrl', 'resumePdfPath', 'avatarGlbUrl', 'githubBio', 'updatedAt'
+        ]) &&
+        isNonEmptyStr(data.name, 120) &&
+        isNonEmptyStr(data.role, 120) &&
+        isBoundedStr(data.headline, 240) &&
+        isBoundedStr(data.summary, 4000) &&
+        isBoundedStr(data.availabilityStatus, 120) &&
+        isNonEmptyStr(data.email, 180) &&
+        isBoundedStr(data.phone, 60) &&
+        isBoundedStr(data.location, 120) &&
+        isBoundedStr(data.githubHandle, 100) &&
+        isSafeHttpOrRelativeUrl(data.githubUrl, 500) &&
+        isSafeHttpOrRelativeUrl(data.linkedinUrl, 500) &&
+        isSafeHttpOrRelativeUrl(data.resumePdfPath, 2000) &&
+        isSafeHttpOrRelativeUrl(data.avatarGlbUrl, 2000) &&
+        isBoundedStr(data.githubBio, 500) &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidSkillEducation(data) {
+      return data.keys().hasAll(['entryType', 'order', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'entryType', 'name', 'category', 'proficiency', 'icon',
+          'degree', 'institution', 'period', 'cgpa', 'details',
+          'order', 'updatedAt'
+        ]) &&
+        data.entryType in ['skill', 'education'] &&
+        data.order is number &&
+        data.order >= 0 &&
+        data.order <= 10000 &&
+        data.updatedAt == request.time &&
+        (
+          (
+            data.entryType == 'skill' &&
+            isNonEmptyStr(data.name, 120) &&
+            isNonEmptyStr(data.category, 120) &&
+            data.proficiency is number &&
+            data.proficiency >= 1 &&
+            data.proficiency <= 100 &&
+            isBoundedStr(data.icon, 40)
+          ) ||
+          (
+            data.entryType == 'education' &&
+            isNonEmptyStr(data.degree, 200) &&
+            isNonEmptyStr(data.institution, 240) &&
+            isBoundedStr(data.period, 80) &&
+            isBoundedStr(data.cgpa, 80) &&
+            isBoundedStr(data.details, 1000)
+          )
+        );
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'title', 'subtitle', 'category', 'description', 'highlights',
+          'techStack', 'githubUrl', 'liveDemoUrl', 'thumbnailUrl',
+          'demoDisplayMode', 'featured', 'source', 'accentColor',
+          'updatedLabel', 'order', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'subtitle', 'category', 'description', 'highlights',
+          'techStack', 'githubUrl', 'liveDemoUrl', 'thumbnailUrl',
+          'demoDisplayMode', 'featured', 'source', 'accentColor',
+          'updatedLabel', 'order', 'updatedAt'
+        ]) &&
+        isNonEmptyStr(data.title, 180) &&
+        isBoundedStr(data.subtitle, 220) &&
+        isNonEmptyStr(data.category, 100) &&
+        isBoundedStr(data.description, 4000) &&
+        data.highlights is list &&
+        data.highlights.size() <= 15 &&
+        data.techStack is list &&
+        data.techStack.size() <= 20 &&
+        isSafeHttpOrRelativeUrl(data.githubUrl, 500) &&
+        isSafeHttpOrRelativeUrl(data.liveDemoUrl, 1000) &&
+        isSafeMediaUrl(data.thumbnailUrl, 750000) &&
+        data.demoDisplayMode in ['iframe', 'card'] &&
+        data.featured is bool &&
+        isBoundedStr(data.source, 100) &&
+        isSafeHexColor(data.accentColor) &&
+        isBoundedStr(data.updatedLabel, 80) &&
+        data.order is number &&
+        data.order >= 0 &&
+        data.order <= 10000 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidCertification(data) {
+      return data.keys().hasAll([
+          'title', 'issuer', 'date', 'credentialScope', 'credentialUrl',
+          'accentColor', 'serialCode', 'imageUrl', 'order', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'issuer', 'date', 'credentialScope', 'credentialUrl',
+          'accentColor', 'serialCode', 'imageUrl', 'order', 'updatedAt'
+        ]) &&
+        isNonEmptyStr(data.title, 200) &&
+        isNonEmptyStr(data.issuer, 150) &&
+        isNonEmptyStr(data.date, 80) &&
+        isBoundedStr(data.credentialScope, 300) &&
+        isSafeHttpOrRelativeUrl(data.credentialUrl, 500) &&
+        isSafeHexColor(data.accentColor) &&
+        isBoundedStr(data.serialCode, 80) &&
+        isSafeMediaUrl(data.imageUrl, 750000) &&
+        data.order is number &&
+        data.order >= 0 &&
+        data.order <= 10000 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidExperience(data) {
+      return data.keys().hasAll([
+          'role', 'company', 'period', 'location',
+          'highlights', 'techUsed', 'order', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'role', 'company', 'period', 'location',
+          'highlights', 'techUsed', 'order', 'updatedAt'
+        ]) &&
+        isNonEmptyStr(data.role, 180) &&
+        isNonEmptyStr(data.company, 180) &&
+        isNonEmptyStr(data.period, 100) &&
+        isBoundedStr(data.location, 140) &&
+        data.highlights is list &&
+        data.highlights.size() <= 20 &&
+        data.techUsed is list &&
+        data.techUsed.size() <= 20 &&
+        data.order is number &&
+        data.order >= 0 &&
+        data.order <= 10000 &&
+        data.updatedAt == request.time;
+    }
+
+    function isValidWorldConfig(data) {
+      return data.keys().hasAll([
+          'accentColor', 'sunlightIntensity', 'enableThemePark',
+          'welcomeMessage', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'accentColor', 'sunlightIntensity', 'enableThemePark',
+          'welcomeMessage', 'seeded', 'updatedAt'
+        ]) &&
+        isSafeHexColor(data.accentColor) &&
+        data.sunlightIntensity is number &&
+        data.sunlightIntensity >= 0.4 &&
+        data.sunlightIntensity <= 3.5 &&
+        data.enableThemePark is bool &&
+        isBoundedStr(data.welcomeMessage, 300) &&
+        (!('seeded' in data) || data.seeded is bool) &&
+        data.updatedAt == request.time;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && isValidId(adminId) && isValidAdminUser(request.resource.data);
+      allow delete: if isAdmin() && request.auth.uid != adminId;
+    }
+
+    match /profile_settings/{profileId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && profileId == 'main' && isValidProfile(request.resource.data);
+      allow delete: if false;
+    }
+
+    match /skills_education/{itemId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidId(itemId) && isValidSkillEducation(request.resource.data);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    match /projects/{projectId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidId(projectId) && isValidProject(request.resource.data);
+      allow delete: if isAdmin() && isValidId(projectId);
+    }
+
+    match /certifications/{certId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidId(certId) && isValidCertification(request.resource.data);
+      allow delete: if isAdmin() && isValidId(certId);
+    }
+
+    match /experience/{expId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && isValidId(expId) && isValidExperience(request.resource.data);
+      allow delete: if isAdmin() && isValidId(expId);
+    }
+
+    match /world_config/{configId} {
+      allow get, list: if true;
+      allow create, update: if isAdmin() && configId == 'main' && isValidWorldConfig(request.resource.data);
+      allow delete: if false;
+    }
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,535 @@
+import { useEffect, useState } from 'react';
+import {
+  DatabaseBackup,
+  RotateCcw,
+  Save,
+  Sparkles,
+  Sun,
+  UserCheck,
+} from 'lucide-react';
+import type { ProfileSettings, WorldConfig } from '../../data/portfolioData';
+import {
+  saveProfileSettings,
+  saveWorldConfig,
+  seedDefaultPortfolioIfEmpty,
+} from '../../data/portfolioService';
+import { FileDropzone } from './FileDropzone';
+
+type ToastFn = (
+  kind: 'success' | 'error' | 'info',
+  title: string,
+  detail?: string,
+) => void;
+
+interface ProfileEditorProps {
+  profile: ProfileSettings;
+  onToast: ToastFn;
+}
+
+export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
+  const [form, setForm] = useState<Omit<ProfileSettings, 'education'>>(() => ({
+    name: profile.name,
+    role: profile.role,
+    headline: profile.headline,
+    summary: profile.summary,
+    availabilityStatus: profile.availabilityStatus,
+    email: profile.email,
+    phone: profile.phone,
+    location: profile.location,
+    githubHandle: profile.githubHandle,
+    githubUrl: profile.githubUrl,
+    linkedinUrl: profile.linkedinUrl,
+    resumePdfPath: profile.resumePdfPath,
+    avatarGlbUrl: profile.avatarGlbUrl ?? '',
+    githubBio: profile.githubBio,
+  }));
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setForm({
+      name: profile.name,
+      role: profile.role,
+      headline: profile.headline,
+      summary: profile.summary,
+      availabilityStatus: profile.availabilityStatus,
+      email: profile.email,
+      phone: profile.phone,
+      location: profile.location,
+      githubHandle: profile.githubHandle,
+      githubUrl: profile.githubUrl,
+      linkedinUrl: profile.linkedinUrl,
+      resumePdfPath: profile.resumePdfPath,
+      avatarGlbUrl: profile.avatarGlbUrl ?? '',
+      githubBio: profile.githubBio,
+    });
+  }, [profile]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await saveProfileSettings(form);
+      onToast(
+        'success',
+        'Profile & 3D Avatar saved',
+        'Live portfolio identity and avatar updated.',
+      );
+    } catch (err) {
+      onToast(
+        'error',
+        'Failed to save profile',
+        err instanceof Error ? err.message : 'Unknown error',
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={(e) => void handleSubmit(e)} className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-xl font-display font-bold text-slate-900">
+            Profile & 3D Avatar
+          </h2>
+          <p className="text-sm text-slate-600">
+            Controls your top HUD badge, 3D Spawn Plaza signage, Contact Hub, Resume PDF, and custom `.glb` avatar.
+          </p>
+        </div>
+        <button
+          type="submit"
+          disabled={saving}
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
+        >
+          <Save className="w-4 h-4" aria-hidden="true" />
+          <span>{saving ? 'Saving...' : 'Save Profile'}</span>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="p-5 rounded-2xl bg-white border border-stone-200 space-y-4">
+          <h3 className="text-sm font-display font-bold text-slate-900 flex items-center gap-2">
+            <UserCheck className="w-4 h-4 text-teal-700" aria-hidden="true" />
+            Identity & Headline
+          </h3>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Full Name
+              </label>
+              <input
+                type="text"
+                required
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Primary Title
+              </label>
+              <input
+                type="text"
+                required
+                value={form.role}
+                onChange={(e) => setForm({ ...form, role: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Headline
+            </label>
+            <input
+              type="text"
+              value={form.headline}
+              onChange={(e) => setForm({ ...form, headline: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Availability Status Badge
+            </label>
+            <input
+              type="text"
+              value={form.availabilityStatus}
+              onChange={(e) =>
+                setForm({ ...form, availabilityStatus: e.target.value })
+              }
+              placeholder="e.g. Open to AI Engineering Roles"
+              className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Professional Bio / Summary
+            </label>
+            <textarea
+              rows={5}
+              value={form.summary}
+              onChange={(e) => setForm({ ...form, summary: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-800 leading-relaxed"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Short Tagline
+            </label>
+            <input
+              type="text"
+              value={form.githubBio}
+              onChange={(e) => setForm({ ...form, githubBio: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
+            />
+          </div>
+        </div>
+
+        <div className="space-y-5">
+          <div className="p-5 rounded-2xl bg-white border border-stone-200 space-y-4">
+            <h3 className="text-sm font-display font-bold text-slate-900">
+              Contact & Social Links
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={form.email}
+                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Phone
+                </label>
+                <input
+                  type="text"
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Location
+                </label>
+                <input
+                  type="text"
+                  value={form.location}
+                  onChange={(e) => setForm({ ...form, location: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  GitHub Handle
+                </label>
+                <input
+                  type="text"
+                  value={form.githubHandle}
+                  onChange={(e) =>
+                    setForm({ ...form, githubHandle: e.target.value })
+                  }
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm font-mono text-slate-900"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                GitHub URL
+              </label>
+              <input
+                type="url"
+                value={form.githubUrl}
+                onChange={(e) => setForm({ ...form, githubUrl: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono text-slate-800"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                LinkedIn URL
+              </label>
+              <input
+                type="url"
+                value={form.linkedinUrl}
+                onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono text-slate-800"
+              />
+            </div>
+          </div>
+
+          <div className="p-5 rounded-2xl bg-white border border-stone-200 space-y-5">
+            <FileDropzone
+              label="Resume PDF"
+              folder="resumes"
+              accept=".pdf,application/pdf"
+              hint="Upload a PDF resume or keep /assets/aistudio/Allah_Bukhsh_84dba20c.pdf"
+              value={form.resumePdfPath}
+              onChange={(url) => setForm({ ...form, resumePdfPath: url })}
+              onToast={onToast}
+              previewKind="file"
+            />
+
+            <FileDropzone
+              label="Custom 3D Avatar (.glb)"
+              folder="avatars"
+              accept=".glb,.gltf,model/gltf-binary,model/gltf+json"
+              hint="Optional Ready Player Me / Meshy .glb URL. Leave empty to use built-in stylized avatar."
+              value={form.avatarGlbUrl ?? ''}
+              onChange={(url) => setForm({ ...form, avatarGlbUrl: url })}
+              onToast={onToast}
+              previewKind="file"
+            />
+          </div>
+        </div>
+      </div>
+    </form>
+  );
+}
+
+interface WorldSettingsEditorProps {
+  worldConfig: WorldConfig;
+  onToast: ToastFn;
+}
+
+const ACCENT_PRESETS = [
+  { label: 'Emerald Teal', color: '#0D9488' },
+  { label: 'Ocean Cobalt', color: '#2563EB' },
+  { label: 'Warm Terracotta', color: '#C95B42' },
+  { label: 'Amber Gold', color: '#D97706' },
+  { label: 'Royal Violet', color: '#7C3AED' },
+];
+
+export function WorldSettingsEditor({
+  worldConfig,
+  onToast,
+}: WorldSettingsEditorProps) {
+  const [form, setForm] = useState<WorldConfig>(worldConfig);
+  const [saving, setSaving] = useState(false);
+  const [reseeding, setReseeding] = useState(false);
+
+  useEffect(() => {
+    setForm(worldConfig);
+  }, [worldConfig]);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await saveWorldConfig(form);
+      onToast(
+        'success',
+        '3D World settings updated',
+        'Theme, lighting, and Park Mode toggle synced live.',
+      );
+    } catch (err) {
+      onToast(
+        'error',
+        'Failed to save world settings',
+        err instanceof Error ? err.message : 'Unknown error',
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReseed = async () => {
+    setReseeding(true);
+    try {
+      await seedDefaultPortfolioIfEmpty(true);
+      onToast(
+        'success',
+        'Portfolio defaults restored',
+        'All Phase 1 projects, certificates, skills, experience, and profile records refreshed.',
+      );
+    } catch (err) {
+      onToast(
+        'error',
+        'Re-seed failed',
+        err instanceof Error ? err.message : 'Unknown error',
+      );
+    } finally {
+      setReseeding(false);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <form onSubmit={(e) => void handleSave(e)} className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-display font-bold text-slate-900">
+              3D World & Theme Park Settings
+            </h2>
+            <p className="text-sm text-slate-600">
+              Adjust lighting, primary accent styling, welcome hint text, and Theme Park Mode availability.
+            </p>
+          </div>
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
+          >
+            <Save className="w-4 h-4" aria-hidden="true" />
+            <span>{saving ? 'Saving...' : 'Save World Settings'}</span>
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="p-5 rounded-2xl bg-white border border-stone-200 space-y-5">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-2">
+                Primary 3D World Accent Color
+              </label>
+              <div className="flex flex-wrap items-center gap-2.5">
+                {ACCENT_PRESETS.map((p) => (
+                  <button
+                    key={p.color}
+                    type="button"
+                    onClick={() => setForm({ ...form, accentColor: p.color })}
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer ${
+                      form.accentColor.toLowerCase() === p.color.toLowerCase()
+                        ? 'border-slate-900 bg-stone-100 text-slate-900'
+                        : 'border-stone-200 bg-white text-slate-700 hover:bg-stone-50'
+                    }`}
+                  >
+                    <span
+                      className="w-3.5 h-3.5 rounded-full border border-black/10"
+                      style={{ backgroundColor: p.color }}
+                    />
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-3 flex items-center gap-2.5">
+                <input
+                  type="color"
+                  value={form.accentColor}
+                  onChange={(e) =>
+                    setForm({ ...form, accentColor: e.target.value })
+                  }
+                  className="w-10 h-9 rounded-lg border border-stone-200 cursor-pointer"
+                />
+                <input
+                  type="text"
+                  pattern="^#[0-9A-Fa-f]{6}$"
+                  value={form.accentColor}
+                  onChange={(e) =>
+                    setForm({ ...form, accentColor: e.target.value })
+                  }
+                  className="w-32 px-3 py-1.5 rounded-xl border border-stone-200 text-xs font-mono text-slate-800"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <Sun className="w-3.5 h-3.5 text-amber-600" aria-hidden="true" />
+                  Golden-Hour Sunlight Intensity
+                </label>
+                <span className="text-xs font-mono font-semibold text-teal-700 tabular-nums">
+                  {form.sunlightIntensity.toFixed(2)}
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0.6}
+                max={3.0}
+                step={0.05}
+                value={form.sunlightIntensity}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    sunlightIntensity: parseFloat(e.target.value),
+                  })
+                }
+                className="w-full accent-teal-600 cursor-pointer"
+              />
+            </div>
+          </div>
+
+          <div className="p-5 rounded-2xl bg-white border border-stone-200 space-y-5">
+            <div className="flex items-center justify-between gap-4 p-4 rounded-xl bg-stone-50 border border-stone-200">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+                  <Sparkles className="w-4 h-4 text-amber-500" aria-hidden="true" />
+                  Enable Theme Park Mode
+                </div>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  Shows the Theme Park button & interactive Arena rides for visitors.
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={form.enableThemePark}
+                onChange={(e) =>
+                  setForm({ ...form, enableThemePark: e.target.checked })
+                }
+                className="w-5 h-5 accent-teal-600 cursor-pointer shrink-0"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                Welcome / Controls Banner Message
+              </label>
+              <input
+                type="text"
+                maxLength={300}
+                value={form.welcomeMessage}
+                onChange={(e) =>
+                  setForm({ ...form, welcomeMessage: e.target.value })
+                }
+                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
+              />
+            </div>
+          </div>
+        </div>
+      </form>
+
+      <div className="p-5 rounded-2xl bg-white border border-stone-200 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="w-9 h-9 rounded-xl bg-stone-100 border border-stone-200 flex items-center justify-center text-slate-700 shrink-0">
+            <DatabaseBackup className="w-4 h-4" aria-hidden="true" />
+          </div>
+          <div>
+            <h3 className="text-sm font-display font-bold text-slate-900">
+              Restore Default Portfolio Seed Data
+            </h3>
+            <p className="text-xs text-slate-600">
+              Re-populates default resume & GitHub records if you want to reset back to the Phase 1 baseline.
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          disabled={reseeding}
+          onClick={() => void handleReseed()}
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-slate-700 cursor-pointer whitespace-nowrap"
+        >
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          <span>{reseeding ? 'Restoring...' : 'Re-seed Defaults'}</span>
+        </button>
+      </div>
+    </div>
+  );
+}

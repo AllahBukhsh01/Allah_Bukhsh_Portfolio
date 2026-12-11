@@ -1,0 +1,216 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Allowlisted administrator accounts with write access to portfolio collections.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "ProfileSettings": {
+      "title": "ProfileSettings",
+      "description": "Global portfolio identity, contact info, availability badge, resume PDF, and 3D avatar URL.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "role": { "type": "string" },
+        "headline": { "type": "string" },
+        "summary": { "type": "string" },
+        "availabilityStatus": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "location": { "type": "string" },
+        "githubHandle": { "type": "string" },
+        "githubUrl": { "type": "string" },
+        "linkedinUrl": { "type": "string" },
+        "resumePdfPath": { "type": "string" },
+        "avatarGlbUrl": { "type": "string" },
+        "githubBio": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "name",
+        "role",
+        "headline",
+        "summary",
+        "availabilityStatus",
+        "email",
+        "phone",
+        "location",
+        "githubHandle",
+        "githubUrl",
+        "linkedinUrl",
+        "resumePdfPath",
+        "avatarGlbUrl",
+        "githubBio",
+        "updatedAt"
+      ]
+    },
+    "SkillEducationItem": {
+      "title": "SkillEducationItem",
+      "description": "Technical skill or academic education entry displayed in the AI Lab & Tech Tower zone.",
+      "type": "object",
+      "properties": {
+        "entryType": { "type": "string", "enum": ["skill", "education"] },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "proficiency": { "type": "number" },
+        "icon": { "type": "string" },
+        "degree": { "type": "string" },
+        "institution": { "type": "string" },
+        "period": { "type": "string" },
+        "cgpa": { "type": "string" },
+        "details": { "type": "string" },
+        "order": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["entryType", "order", "updatedAt"]
+    },
+    "ProjectItem": {
+      "title": "ProjectItem",
+      "description": "Portfolio project exhibited in the 3D Projects Arcade kiosks and interactive modal.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "highlights": { "type": "array", "items": { "type": "string" } },
+        "techStack": { "type": "array", "items": { "type": "string" } },
+        "githubUrl": { "type": "string" },
+        "liveDemoUrl": { "type": "string" },
+        "thumbnailUrl": { "type": "string" },
+        "demoDisplayMode": { "type": "string", "enum": ["iframe", "card"] },
+        "featured": { "type": "boolean" },
+        "source": { "type": "string" },
+        "accentColor": { "type": "string" },
+        "updatedLabel": { "type": "string" },
+        "order": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "subtitle",
+        "category",
+        "description",
+        "highlights",
+        "techStack",
+        "githubUrl",
+        "liveDemoUrl",
+        "thumbnailUrl",
+        "demoDisplayMode",
+        "featured",
+        "source",
+        "accentColor",
+        "updatedLabel",
+        "order",
+        "updatedAt"
+      ]
+    },
+    "CertificationItem": {
+      "title": "CertificationItem",
+      "description": "Verified credential displayed in the 3D Hall of Fame Pavilion and lightbox modal.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "issuer": { "type": "string" },
+        "date": { "type": "string" },
+        "credentialScope": { "type": "string" },
+        "credentialUrl": { "type": "string" },
+        "accentColor": { "type": "string" },
+        "serialCode": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "order": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "issuer",
+        "date",
+        "credentialScope",
+        "credentialUrl",
+        "accentColor",
+        "serialCode",
+        "imageUrl",
+        "order",
+        "updatedAt"
+      ]
+    },
+    "ExperienceItem": {
+      "title": "ExperienceItem",
+      "description": "Work history and career milestones exhibited at the 3D Experience Trail.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string" },
+        "company": { "type": "string" },
+        "period": { "type": "string" },
+        "location": { "type": "string" },
+        "highlights": { "type": "array", "items": { "type": "string" } },
+        "techUsed": { "type": "array", "items": { "type": "string" } },
+        "order": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "role",
+        "company",
+        "period",
+        "location",
+        "highlights",
+        "techUsed",
+        "order",
+        "updatedAt"
+      ]
+    },
+    "WorldConfig": {
+      "title": "WorldConfig",
+      "description": "3D Island & Theme Park visual and feature settings.",
+      "type": "object",
+      "properties": {
+        "accentColor": { "type": "string" },
+        "sunlightIntensity": { "type": "number" },
+        "enableThemePark": { "type": "boolean" },
+        "welcomeMessage": { "type": "string" },
+        "seeded": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["accentColor", "sunlightIntensity", "enableThemePark", "welcomeMessage", "updatedAt"]
+    }
+  },
+  "auth": {
+    "providers": ["google.com", "password"]
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin access allowlist keyed by Firebase Auth UID."
+    },
+    "/profile_settings/{profileId}": {
+      "schema": { "$ref": "#/entities/ProfileSettings" },
+      "description": "Single-document portfolio profile and avatar configuration (doc id: main)."
+    },
+    "/skills_education/{itemId}": {
+      "schema": { "$ref": "#/entities/SkillEducationItem" },
+      "description": "Ordered technical skills and academic education records."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/ProjectItem" },
+      "description": "Ordered portfolio projects with smart live demo display modes."
+    },
+    "/certifications/{certId}": {
+      "schema": { "$ref": "#/entities/CertificationItem" },
+      "description": "Ordered certification plaques and uploaded credential images."
+    },
+    "/experience/{expId}": {
+      "schema": { "$ref": "#/entities/ExperienceItem" },
+      "description": "Ordered work experience records."
+    },
+    "/world_config/{configId}": {
+      "schema": { "$ref": "#/entities/WorldConfig" },
+      "description": "3D world configuration and seed state documents."
+    }
+  }
+}
