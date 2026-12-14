@@ -18,17 +18,17 @@ export const INITIAL_COLLECTIBLES: CollectibleSpawn[] = [
   { id: 'orb-4', kind: 'orb', x: 0.0, z: -7.8, collected: false },
   { id: 'orb-5', kind: 'orb', x: -2.4, z: -14.2, collected: false },
   { id: 'orb-6', kind: 'orb', x: 2.6, z: -14.2, collected: false },
-  { id: 'orb-7', kind: 'orb', x: 8.2, z: -4.8, collected: false },
-  { id: 'orb-8', kind: 'orb', x: 13.5, z: -7.8, collected: false },
-  { id: 'orb-9', kind: 'orb', x: 7.4, z: 5.9, collected: false },
+  { id: 'orb-7', kind: 'orb', x: 8.2, z: -6.1, collected: false },
+  { id: 'orb-8', kind: 'orb', x: 15.4, z: -9.5, collected: false },
+  { id: 'orb-9', kind: 'orb', x: 7.4, z: 5.4, collected: false },
   { id: 'orb-10', kind: 'orb', x: -10.5, z: 9.5, collected: false },
 
   // 6 Bouncy Glitch Bugs to smash for bonus points
   { id: 'bug-1', kind: 'bug', x: 3.2, z: 1.8, collected: false },
   { id: 'bug-2', kind: 'bug', x: -11.5, z: -4.8, collected: false },
   { id: 'bug-3', kind: 'bug', x: 0.0, z: -16.4, collected: false },
-  { id: 'bug-4', kind: 'bug', x: 14.0, z: -5.4, collected: false },
-  { id: 'bug-5', kind: 'bug', x: 14.5, z: 11.4, collected: false },
+  { id: 'bug-4', kind: 'bug', x: 15.8, z: -7.1, collected: false },
+  { id: 'bug-5', kind: 'bug', x: 11.2, z: 1.4, collected: false },
   { id: 'bug-6', kind: 'bug', x: -8.2, z: 7.8, collected: false },
 ];
 

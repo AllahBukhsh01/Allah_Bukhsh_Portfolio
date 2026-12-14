@@ -97,9 +97,14 @@ export function CertGlassModal({
             onClick={(e) => e.stopPropagation()}
             className="w-[95vw] sm:w-full max-w-2xl max-h-[85vh] flex flex-col rounded-3xl bg-[#FCFBF7]/96 border border-stone-200 shadow-2xl overflow-hidden"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200/80 bg-white/80">
-              <div className="text-xs font-mono text-slate-500 tabular-nums">
-                Hall of Fame Pavilion · {currentIdx + 1} / {Math.max(1, certifications.length)}
+            <div className="flex flex-wrap items-center justify-between gap-2 p-4 md:p-5 border-b border-stone-200/80 bg-white/80">
+              <div className="min-w-0">
+                <div className="text-xs font-mono text-slate-500 tabular-nums">
+                  Hall of Fame Pavilion · {currentIdx + 1} / {Math.max(1, certifications.length)}
+                </div>
+                <h3 className="text-lg md:text-xl font-display font-bold text-slate-900 truncate">
+                  {cert.title}
+                </h3>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 {totalPages > 1 && (
@@ -130,7 +135,7 @@ export function CertGlassModal({
                   type="button"
                   onClick={onClose}
                   aria-label="Close certificate"
-                  className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-stone-200 text-slate-600 hover:text-slate-900 hover:bg-stone-100 cursor-pointer"
+                  className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-stone-200 text-slate-600 hover:text-slate-900 hover:bg-stone-100 cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -138,7 +143,7 @@ export function CertGlassModal({
             </div>
 
             {/* Paginated Pavilion Selector Bar (5 per page synced with 3D Stands) */}
-            <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-2 border-b border-stone-200/70 bg-stone-50/90">
+            <div className="flex items-center px-4 md:px-5 py-2 border-b border-stone-200/70 bg-stone-50/90">
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
                 {pageCerts.map((item) => {
                   const active = item.id === cert.id;
@@ -147,7 +152,7 @@ export function CertGlassModal({
                       key={item.id}
                       type="button"
                       onClick={() => onSelectCert(item)}
-                      className={`min-h-[34px] px-3 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`min-h-[30px] px-2.5 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         active
                           ? 'bg-teal-600 text-white'
                           : 'bg-white border border-stone-200 text-slate-600 hover:text-slate-900'
@@ -158,44 +163,20 @@ export function CertGlassModal({
                   );
                 })}
               </div>
-
-              {totalPages > 1 && (
-                <div className="inline-flex items-center gap-1 shrink-0 pl-2 border-l border-stone-200">
-                  <button
-                    type="button"
-                    onClick={() => goToCertPage(safePage - 1)}
-                    aria-label="Previous certifications page"
-                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white border border-stone-200 text-slate-700 hover:bg-teal-600 hover:text-white text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    ◀
-                  </button>
-                  <span className="px-1.5 text-[11px] font-mono font-semibold text-slate-600 whitespace-nowrap tabular-nums">
-                    Page {safePage + 1} / {totalPages}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => goToCertPage(safePage + 1)}
-                    aria-label="Next certifications page"
-                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white border border-stone-200 text-slate-700 hover:bg-teal-600 hover:text-white text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    ▶
-                  </button>
-                </div>
-              )}
             </div>
 
-            <div className="p-4 sm:p-8 overflow-y-auto">
+            <div className="p-4 md:p-5 overflow-y-auto">
               {cert.imageUrl ? (
                 <div
-                  className="rounded-2xl border-2 bg-white overflow-hidden shadow-sm"
+                  className="rounded-xl border-2 bg-white overflow-hidden shadow-sm"
                   style={{ borderColor: cert.accentColor }}
                 >
                   <img
                     src={cert.imageUrl}
                     alt={cert.title}
-                    className="w-full max-h-[420px] object-contain bg-stone-50"
+                    className="w-full max-h-[380px] object-contain bg-stone-50"
                   />
-                  <div className="p-4 sm:p-5 border-t border-stone-200/80 flex flex-wrap items-center justify-between gap-3">
+                  <div className="p-3.5 md:p-4 border-t border-stone-200/80 flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p
                         className="text-xs font-mono font-semibold"
@@ -203,11 +184,11 @@ export function CertGlassModal({
                       >
                         {cert.issuer} · {cert.date} · {cert.serialCode}
                       </p>
-                      <h3 className="mt-1 text-lg font-display font-bold text-slate-900">
+                      <h4 className="mt-0.5 text-sm font-semibold text-slate-900">
                         {cert.title}
-                      </h3>
+                      </h4>
                       {cert.credentialScope && (
-                        <p className="mt-0.5 text-xs text-slate-500">
+                        <p className="mt-0.5 text-xs md:text-sm leading-relaxed text-slate-600">
                           {cert.credentialScope}
                         </p>
                       )}
@@ -227,39 +208,39 @@ export function CertGlassModal({
                 </div>
               ) : (
                 <div
-                  className="relative rounded-2xl p-6 sm:p-8 border-2 bg-gradient-to-br from-[#FFFDF9] to-[#F3ECE0] overflow-hidden"
+                  className="relative rounded-xl p-4 md:p-5 border-2 bg-gradient-to-br from-[#FFFDF9] to-[#F3ECE0] overflow-hidden"
                   style={{ borderColor: cert.accentColor }}
                 >
                   <div className="flex items-start justify-between gap-4">
                     <div>
                       <p
-                        className="text-xs sm:text-sm font-mono font-semibold"
+                        className="text-xs font-mono font-semibold"
                         style={{ color: cert.accentColor }}
                       >
                         {cert.issuer} · {cert.date}
                       </p>
-                      <p className="mt-1 text-xs font-mono text-slate-400">
+                      <p className="mt-0.5 text-xs font-mono text-slate-400">
                         Credential Frame · {cert.serialCode}
                       </p>
                     </div>
                     <div
-                      className="w-11 h-11 rounded-2xl flex items-center justify-center bg-white border border-stone-200 shadow-sm shrink-0"
+                      className="w-10 h-10 rounded-xl flex items-center justify-center bg-white border border-stone-200 shadow-sm shrink-0"
                       style={{ color: cert.accentColor }}
                     >
-                      <Award className="w-5 h-5" aria-hidden="true" />
+                      <Award className="w-4 h-4" aria-hidden="true" />
                     </div>
                   </div>
 
-                  <h3 className="mt-6 text-2xl sm:text-3xl font-display font-bold text-slate-900 leading-tight">
+                  <h4 className="mt-4 text-lg md:text-xl font-display font-bold text-slate-900 leading-snug">
                     {cert.title}
-                  </h3>
-                  <p className="mt-3 text-sm text-slate-600">
+                  </h4>
+                  <p className="mt-2 text-xs md:text-sm leading-relaxed text-slate-600">
                     Awarded to{' '}
                     <span className="font-semibold text-slate-900">
                       {recipientName}
                     </span>
                   </p>
-                  <div className="mt-5 pt-4 border-t border-stone-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+                  <div className="mt-4 pt-3 border-t border-stone-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
                     <span>{cert.credentialScope}</span>
                     {cert.credentialUrl && (
                       <a
@@ -277,7 +258,7 @@ export function CertGlassModal({
               )}
 
               {certifications.length > 1 && (
-                <div className="mt-5 flex items-center justify-between gap-4">
+                <div className="mt-4 flex items-center justify-between gap-4">
                   <button
                     type="button"
                     onClick={() =>

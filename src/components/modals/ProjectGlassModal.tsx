@@ -109,7 +109,7 @@ export function ProjectGlassModal({
             }`}
           >
             {/* Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200/80 bg-white/80">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 p-4 md:p-5 border-b border-stone-200/80 bg-white/80">
               <div className="min-w-0">
                 <div className="flex items-center gap-2 text-xs font-mono text-slate-500">
                   <span style={{ color: project.accentColor }}>
@@ -118,7 +118,7 @@ export function ProjectGlassModal({
                   <span aria-hidden="true">·</span>
                   <span>{project.source}</span>
                 </div>
-                <h3 className="mt-0.5 text-lg sm:text-xl font-display font-bold text-slate-900 truncate">
+                <h3 className="mt-0.5 text-lg md:text-xl font-display font-bold text-slate-900 truncate">
                   {project.title}
                 </h3>
               </div>
@@ -204,7 +204,7 @@ export function ProjectGlassModal({
             </div>
 
             {/* Quick Paginated Project Selector Bar (5 per page synced with 3D Arcade) */}
-            <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-2 border-b border-stone-200/70 bg-stone-50/90">
+            <div className="flex items-center px-4 md:px-5 py-2 border-b border-stone-200/70 bg-stone-50/90">
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
                 {pageProjects.map((item) => {
                   const active = item.id === project.id;
@@ -213,7 +213,7 @@ export function ProjectGlassModal({
                       key={item.id}
                       type="button"
                       onClick={() => onSelectProject(item)}
-                      className={`min-h-[34px] px-3 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`min-h-[30px] px-2.5 py-1 rounded-full text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         active
                           ? 'bg-teal-600 text-white'
                           : 'bg-white border border-stone-200 text-slate-600 hover:text-slate-900'
@@ -224,30 +224,6 @@ export function ProjectGlassModal({
                   );
                 })}
               </div>
-
-              {totalPages > 1 && (
-                <div className="inline-flex items-center gap-1 shrink-0 pl-2 border-l border-stone-200">
-                  <button
-                    type="button"
-                    onClick={() => goToProjectPage(safePage - 1)}
-                    aria-label="Previous project page"
-                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white border border-stone-200 text-slate-700 hover:bg-teal-600 hover:text-white text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    ◀
-                  </button>
-                  <span className="px-1.5 text-[11px] font-mono font-semibold text-slate-600 whitespace-nowrap tabular-nums">
-                    Page {safePage + 1} / {totalPages}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => goToProjectPage(safePage + 1)}
-                    aria-label="Next project page"
-                    className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white border border-stone-200 text-slate-700 hover:bg-teal-600 hover:text-white text-xs font-bold transition-colors cursor-pointer"
-                  >
-                    ▶
-                  </button>
-                </div>
-              )}
             </div>
 
             {/* Body */}
@@ -274,14 +250,14 @@ export function ProjectGlassModal({
                     </div>
                   </div>
                 ) : (
-                  <div className="flex-1 p-6 sm:p-8 flex flex-col justify-between bg-gradient-to-br from-[#FAF6EC] via-[#F5EFE3] to-[#EBF3EF]">
-                    <div className="space-y-4">
+                  <div className="flex-1 p-4 md:p-5 flex flex-col justify-between bg-gradient-to-br from-[#FAF6EC] via-[#F5EFE3] to-[#EBF3EF]">
+                    <div className="space-y-3.5">
                       {project.thumbnailUrl && (
-                        <div className="rounded-2xl overflow-hidden border border-stone-200 bg-white max-h-56">
+                        <div className="rounded-xl overflow-hidden border border-stone-200 bg-white max-h-52">
                           <img
                             src={project.thumbnailUrl}
                             alt={project.title}
-                            className="w-full h-52 object-cover"
+                            className="w-full h-48 object-cover"
                           />
                         </div>
                       )}
@@ -289,32 +265,32 @@ export function ProjectGlassModal({
                         <span className="text-xs font-mono text-teal-700">
                           {project.updatedLabel}
                         </span>
-                        <h4 className="mt-1.5 text-2xl sm:text-3xl font-display font-bold text-slate-900">
+                        <h4 className="mt-1 text-lg md:text-xl font-display font-bold text-slate-900">
                           {project.subtitle}
                         </h4>
-                        <p className="mt-2.5 text-sm sm:text-base text-slate-600 leading-relaxed max-w-xl">
+                        <p className="mt-1.5 text-xs md:text-sm leading-relaxed text-slate-600 max-w-xl">
                           {project.description}
                         </p>
                       </div>
                     </div>
 
-                    <div className="my-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="my-4 grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
                       {project.highlights.map((pt, i) => (
                         <div
                           key={i}
-                          className="p-4 rounded-2xl bg-white/85 border border-stone-200/90 shadow-sm"
+                          className="h-fit p-3.5 rounded-xl bg-white/85 border border-stone-200/90 shadow-sm"
                         >
-                          <div className="text-xs font-mono text-teal-700 mb-1.5 tabular-nums">
+                          <div className="text-sm font-semibold text-teal-700 mb-1 tabular-nums">
                             0{i + 1}. Module
                           </div>
-                          <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                          <p className="text-xs md:text-sm leading-relaxed text-slate-600">
                             {pt}
                           </p>
                         </div>
                       ))}
                     </div>
 
-                    <div className="pt-4 border-t border-stone-200/80 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+                    <div className="pt-3 border-t border-stone-200/80 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
                       <span className="font-mono">github.com/{githubHandle}</span>
                       {project.liveDemoUrl && (
                         <a
@@ -333,26 +309,26 @@ export function ProjectGlassModal({
               </div>
 
               {/* Right Info Sidebar */}
-              <div className="lg:col-span-4 p-6 flex flex-col justify-between gap-6 bg-white/90">
-                <div className="space-y-5">
+              <div className="lg:col-span-4 p-4 md:p-5 flex flex-col justify-between gap-4 bg-white/90">
+                <div className="space-y-4">
                   <div>
-                    <h4 className="text-xs font-mono text-slate-400 mb-2">
+                    <h4 className="text-sm font-semibold text-slate-800 mb-1.5">
                       Project Summary
                     </h4>
-                    <p className="text-sm text-slate-700 leading-relaxed">
+                    <p className="text-xs md:text-sm leading-relaxed text-slate-600">
                       {project.description}
                     </p>
                   </div>
 
                   <div>
-                    <h4 className="text-xs font-mono text-slate-400 mb-2.5">
+                    <h4 className="text-sm font-semibold text-slate-800 mb-2">
                       Tech Stack
                     </h4>
                     <div className="flex flex-wrap gap-1.5">
                       {project.techStack.map((tech) => (
                         <span
                           key={tech}
-                          className="px-3 py-1 rounded-full text-xs font-medium bg-stone-100 border border-stone-200 text-slate-700"
+                          className="text-xs px-2.5 py-1 rounded-full font-medium bg-stone-100 border border-stone-200 text-slate-700"
                         >
                           {tech}
                         </span>
@@ -361,14 +337,14 @@ export function ProjectGlassModal({
                   </div>
 
                   <div>
-                    <h4 className="text-xs font-mono text-slate-400 mb-2">
+                    <h4 className="text-sm font-semibold text-slate-800 mb-1.5">
                       Key Highlights
                     </h4>
-                    <ul className="space-y-2">
+                    <ul className="space-y-1.5">
                       {project.highlights.map((pt, idx) => (
                         <li
                           key={idx}
-                          className="text-xs sm:text-sm text-slate-600 leading-relaxed flex gap-2"
+                          className="text-xs md:text-sm leading-relaxed text-slate-600 flex gap-2"
                         >
                           <span className="text-teal-600 shrink-0">›</span>
                           <span>{pt}</span>

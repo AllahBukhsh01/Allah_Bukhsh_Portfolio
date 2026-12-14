@@ -107,6 +107,228 @@ function detectReversedFrontZ(
   return backwardReach > forwardReach * 1.35;
 }
 
+const _rootToChar = new THREE.Matrix4();
+const _translateToCenterGround = new THREE.Matrix4();
+const _scaleNorm = new THREE.Matrix4();
+const _rotFacing = new THREE.Matrix4();
+
+interface AvatarDeformUniforms {
+  uTime: { value: number };
+  uWalkSpeed: { value: number };
+  uSeated: { value: number };
+  uModelHeight: { value: number };
+  uModelWidth: { value: number };
+}
+
+function attachAvatarDeformShader(
+  material: THREE.Material,
+  meshToChar: THREE.Matrix4,
+  charToMesh: THREE.Matrix4,
+  sharedUniforms: AvatarDeformUniforms,
+  deformEnabled: boolean,
+): void {
+  const mat = material as THREE.Material & {
+    customProgramCacheKey?: () => string;
+  };
+  mat.customProgramCacheKey = () =>
+    deformEnabled ? 'avatar-limb-deform-v4' : 'avatar-static-v4';
+
+  if (!deformEnabled) return;
+
+  const uMeshToChar = { value: meshToChar.clone() };
+  const uCharToMesh = { value: charToMesh.clone() };
+
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = sharedUniforms.uTime;
+    shader.uniforms.uWalkSpeed = sharedUniforms.uWalkSpeed;
+    shader.uniforms.uSeated = sharedUniforms.uSeated;
+    shader.uniforms.uModelHeight = sharedUniforms.uModelHeight;
+    shader.uniforms.uModelWidth = sharedUniforms.uModelWidth;
+    shader.uniforms.uMeshToChar = uMeshToChar;
+    shader.uniforms.uCharToMesh = uCharToMesh;
+
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      `#include <common>
+      uniform float uTime;
+      uniform float uWalkSpeed;
+      uniform float uSeated;
+      uniform float uModelHeight;
+      uniform float uModelWidth;
+      uniform mat4 uMeshToChar;
+      uniform mat4 uCharToMesh;
+
+      vec2 avatarRotateYZ(float dy, float dz, float angle) {
+        float cA = cos(angle);
+        float sA = sin(angle);
+        return vec2(
+          dz * sA + dy * cA,
+          dz * cA - dy * sA
+        );
+      }`,
+    );
+
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      if (uWalkSpeed > 0.001 || uSeated > 0.001) {
+        vec3 charPos = (uMeshToChar * vec4(transformed, 1.0)).xyz;
+        float localX = charPos.x;
+        float localY = charPos.y;
+        float localZ = charPos.z;
+        float H = uModelHeight;
+        float W = uModelWidth;
+
+        float hipY = 0.48 * H;
+        float kneeY = 0.25 * H;
+        float shoulderY = 0.77 * H;
+        float elbowY = 0.59 * H;
+
+        // Disjoint lateral masks so hands hanging near hips (abs(localX) > 0.20 * W) never deform as legs
+        float armMaskSide = smoothstep(0.20 * W, 0.27 * W, abs(localX));
+        float notArmMask = 1.0 - smoothstep(0.18 * W, 0.24 * W, abs(localX));
+
+        if (uSeated > 0.001) {
+          float seatW = clamp(uSeated, 0.0, 1.0);
+
+          // 1. Seated 90-degree L-shaped legs (thighs forward +Z, lower legs/knees downward -Y)
+          if (localY < 0.51 * H && notArmMask > 0.001) {
+            float hipMask = smoothstep(0.51 * H, 0.45 * H, localY) * notArmMask;
+            float kneeMask = smoothstep(0.27 * H, 0.22 * H, localY);
+
+            float dThighY = max(localY, kneeY) - hipY;
+            float dShinY = min(localY - kneeY, 0.0);
+
+            float thighAngle = 1.52 * seatW * hipMask;
+            float shinAngle = 0.30 * seatW * hipMask;
+
+            vec2 pThigh = avatarRotateYZ(dThighY, localZ * (1.0 - kneeMask), thighAngle);
+            vec2 pShin = avatarRotateYZ(dShinY, localZ * kneeMask, shinAngle);
+
+            charPos.y = hipY + pThigh.x + pShin.x;
+            charPos.z = pThigh.y + pShin.y;
+          }
+
+          // 2. Seated relaxed arms reaching forward toward lap / steering wheel
+          if (armMaskSide > 0.001 && localY > 0.35 * H && localY < 0.80 * H) {
+            float armTop = smoothstep(0.80 * H, 0.74 * H, localY);
+            float armBot = smoothstep(0.35 * H, 0.38 * H, localY);
+            float armMask = armMaskSide * armTop * armBot;
+            float elbowMask = smoothstep(0.61 * H, 0.55 * H, localY);
+
+            float dUpperY = max(localY, elbowY) - shoulderY;
+            float dForeY = min(localY - elbowY, 0.0);
+
+            float armSeatAngle = 0.48 * seatW * armMask;
+            float foreSeatAngle = (0.48 + 0.45) * seatW * armMask;
+
+            vec2 aUpper = avatarRotateYZ(dUpperY, localZ * (1.0 - elbowMask), armSeatAngle);
+            vec2 aFore = avatarRotateYZ(dForeY, localZ * elbowMask, foreSeatAngle);
+
+            charPos.y = shoulderY + aUpper.x + aFore.x;
+            charPos.z = aUpper.y + aFore.y;
+          }
+
+          // 3. Keep upper torso, suit, tie & head upright (0 to -5 deg subtle natural posture at waist)
+          if (localY > hipY) {
+            float waistAbove = smoothstep(hipY, 0.56 * H, localY);
+            vec2 uPosture = avatarRotateYZ(charPos.y - hipY, charPos.z, 0.06 * seatW * waistAbove);
+            charPos.y = hipY + uPosture.x;
+            charPos.z = uPosture.y;
+          }
+        } else if (uWalkSpeed > 0.001) {
+          float phase = uTime * 10.0;
+          float s = sin(phase);
+          float c = cos(phase);
+          float w = clamp(uWalkSpeed, 0.0, 1.0);
+
+          // 1. Head Stabilization above neck (0.82 * modelHeight)
+          float belowNeck = smoothstep(0.83 * H, 0.76 * H, localY);
+
+          // 2. Waist, Hip & Torso Counter-Twist (localY ~ 0.45 to 0.78)
+          if (localY > 0.36 * H && localY < 0.83 * H && notArmMask > 0.001) {
+            float waistSwayMask =
+              smoothstep(0.36 * H, 0.46 * H, localY) *
+              smoothstep(0.83 * H, 0.70 * H, localY) *
+              notArmMask;
+            charPos.x += c * 0.022 * waistSwayMask * w;
+
+            float hipFollow =
+              smoothstep(0.36 * H, 0.45 * H, localY) *
+              smoothstep(0.58 * H, 0.46 * H, localY);
+            float shoulderTwist =
+              smoothstep(0.50 * H, 0.72 * H, localY) * belowNeck;
+            float yaw = s * (0.06 * shoulderTwist - 0.03 * hipFollow) * w * notArmMask;
+
+            float cy = cos(yaw);
+            float sy = sin(yaw);
+            float rx = charPos.x * cy + charPos.z * sy;
+            float rz = -charPos.x * sy + charPos.z * cy;
+            charPos.x = rx;
+            charPos.z = rz;
+          }
+
+          // 3. Articulated 2-Segment Legs: Thigh (0.25-0.48) + Knee Bend (-Z) & Foot Lift (+Y) on Shin/Foot (0.0-0.25)
+          if (localY < 0.49 * H && notArmMask > 0.001) {
+            float legSideSign = localX >= 0.0 ? 1.0 : -1.0;
+            float legCenterFade = smoothstep(0.015 * W, 0.075 * W, abs(localX));
+            float hipMask = smoothstep(0.49 * H, 0.43 * H, localY) * legCenterFade * notArmMask;
+            float kneeMask = smoothstep(0.27 * H, 0.22 * H, localY);
+
+            float dThighY = max(localY, kneeY) - hipY;
+            float dShinY = min(localY - kneeY, 0.0);
+
+            float swingPhase = s * legSideSign;
+            float liftPhase = c * legSideSign;
+            float thighAngle = swingPhase * 0.46 * w * hipMask;
+
+            // Pronounced backward knee bend (-Z) & upward foot lift (+Y) during forward swing phase
+            float forwardBend = clamp(max(0.0, swingPhase) * 0.85 + max(0.0, liftPhase) * 0.55, 0.0, 1.0);
+            float kneeFlex = -0.82 * forwardBend * w * hipMask;
+            float shinAngle = thighAngle + kneeFlex;
+
+            vec2 pThigh = avatarRotateYZ(dThighY, charPos.z * (1.0 - kneeMask), thighAngle);
+            vec2 pShin = avatarRotateYZ(dShinY, charPos.z * kneeMask, shinAngle);
+
+            charPos.y = hipY + pThigh.x + pShin.x;
+            charPos.z = pThigh.y + pShin.y;
+
+            // Additional upward foot clearance & subtle backward knee tuck on forward swing
+            float footLiftBoost = smoothstep(0.24 * H, 0.02 * H, localY);
+            charPos.y += forwardBend * 0.065 * footLiftBoost * hipMask * w;
+            charPos.z -= forwardBend * 0.045 * kneeMask * hipMask * w;
+          }
+
+          // 4. Natural Pendulum Arm & Hand Swing with Elbow Bend (abs(localX) > 0.20 * W, localY 0.40..0.80)
+          if (armMaskSide > 0.001 && localY > 0.35 * H && localY < 0.81 * H) {
+            float armSideSign = localX >= 0.0 ? 1.0 : -1.0;
+            float armTop = smoothstep(0.81 * H, 0.74 * H, localY);
+            float armBot = smoothstep(0.35 * H, 0.38 * H, localY);
+            float armMask = armMaskSide * armTop * armBot;
+            float elbowMask = smoothstep(0.61 * H, 0.55 * H, localY);
+
+            float dUpperY = max(localY, elbowY) - shoulderY;
+            float dForeY = min(localY - elbowY, 0.0);
+
+            float armSwing = -armSideSign * s;
+            float upperAngle = armSwing * 0.48 * w * armMask;
+            float elbowBend = (0.18 + 0.36 * max(0.0, armSwing)) * w * armMask;
+            float foreAngle = upperAngle + elbowBend;
+
+            vec2 aUpper = avatarRotateYZ(dUpperY, charPos.z * (1.0 - elbowMask), upperAngle);
+            vec2 aFore = avatarRotateYZ(dForeY, charPos.z * elbowMask, foreAngle);
+
+            charPos.y = shoulderY + aUpper.x + aFore.x;
+            charPos.z = aUpper.y + aFore.y;
+          }
+        }
+
+        transformed = (uCharToMesh * vec4(charPos, 1.0)).xyz;
+      }`,
+    );
+  };
+}
+
 function GltfAvatarModel({
   url,
   seated = false,
@@ -120,14 +342,18 @@ function GltfAvatarModel({
 }) {
   const gltf = useGLTF(url, false, false, configureAvatarGltfLoader);
   const rootRef = useRef<THREE.Group>(null);
+  const shadowRef = useRef<THREE.Mesh>(null);
 
   const {
     clonedScene,
     normScale,
+    normHeight,
     yOffset,
     centerOffset,
     facingRotY,
-    baseFloatY,
+    isBust,
+    sharedUniforms,
+    clonedMaterials,
   } = useMemo(() => {
     const clone = SkeletonUtils.clone(gltf.scene);
     let hasLegOrLowerBody = false;
@@ -140,14 +366,6 @@ function GltfAvatarModel({
       ) {
         hasLegOrLowerBody = true;
       }
-      if ((obj as THREE.Mesh).isMesh) {
-        const mesh = obj as THREE.Mesh;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
-          mesh.frustumCulled = false;
-        }
-      }
     });
 
     clone.updateMatrixWorld(true);
@@ -159,56 +377,289 @@ function GltfAvatarModel({
 
     const aspectYtoZ = size.z > 0.001 ? size.y / size.z : 2.5;
     const aspectYtoX = size.x > 0.001 ? size.y / size.x : 2.5;
-    const isBust = !hasLegOrLowerBody && aspectYtoX < 1.55 && aspectYtoZ < 2.2;
+    const detectedBust = !hasLegOrLowerBody && aspectYtoX < 1.55 && aspectYtoZ < 2.2;
 
-    const targetHeight = isBust ? 1.05 : 2.1;
+    const targetHeight = detectedBust ? 1.05 : 2.1;
     const s = size.y > 0.001 ? targetHeight / size.y : 1;
-    const reversed = detectReversedFrontZ(clone, box, size, isBust);
+    const computedNormHeight = size.y * s;
+    const computedNormWidth = Math.max(size.x * s, 0.35);
+    const reversed = detectReversedFrontZ(clone, box, size, detectedBust);
+    const rotY = reversed ? Math.PI : 0;
+
+    _translateToCenterGround.makeTranslation(-center.x, -box.min.y, -center.z);
+    _scaleNorm.makeScale(s, s, s);
+    _rotFacing.makeRotationY(rotY);
+    _rootToChar
+      .copy(_rotFacing)
+      .multiply(_scaleNorm)
+      .multiply(_translateToCenterGround);
+
+    const uniforms: AvatarDeformUniforms = {
+      uTime: { value: 0 },
+      uWalkSpeed: { value: 0 },
+      uSeated: { value: 0 },
+      uModelHeight: { value: computedNormHeight },
+      uModelWidth: { value: computedNormWidth },
+    };
+
+    const materialsToDispose: THREE.Material[] = [];
+    const enableShaderDeform = !detectedBust && gltf.animations.length === 0;
+
+    clone.traverse((obj) => {
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
+          mesh.frustumCulled = false;
+        }
+
+        if (enableShaderDeform && mesh.material) {
+          const meshToChar = _rootToChar.clone().multiply(mesh.matrixWorld);
+          const det = meshToChar.determinant();
+          if (Math.abs(det) > 1e-8) {
+            const charToMesh = meshToChar.clone().invert();
+            if (Array.isArray(mesh.material)) {
+              const clonedArr = mesh.material.map((m) => {
+                const clonedMat = m.clone();
+                attachAvatarDeformShader(
+                  clonedMat,
+                  meshToChar,
+                  charToMesh,
+                  uniforms,
+                  true,
+                );
+                materialsToDispose.push(clonedMat);
+                return clonedMat;
+              });
+              mesh.material = clonedArr;
+            } else {
+              const clonedMat = mesh.material.clone();
+              attachAvatarDeformShader(
+                clonedMat,
+                meshToChar,
+                charToMesh,
+                uniforms,
+                true,
+              );
+              materialsToDispose.push(clonedMat);
+              mesh.material = clonedMat;
+            }
+          }
+        }
+      }
+    });
 
     return {
       clonedScene: clone,
       normScale: s,
+      normHeight: computedNormHeight,
       yOffset: -box.min.y * s,
       centerOffset: [-center.x * s, -center.z * s] as [number, number],
-      facingRotY: reversed ? Math.PI : 0,
-      baseFloatY: isBust ? (seated ? 0.15 : 0.82) : 0,
+      facingRotY: rotY,
+      isBust: detectedBust,
+      sharedUniforms: uniforms,
+      clonedMaterials: materialsToDispose,
     };
-  }, [gltf.scene, seated]);
+  }, [gltf.scene, gltf.animations.length]);
+
+  useEffect(() => {
+    sharedUniforms.uSeated.value = seated ? 1.0 : 0.0;
+  }, [sharedUniforms, seated]);
+
+  useEffect(() => {
+    return () => {
+      for (const mat of clonedMaterials) {
+        mat.dispose();
+      }
+    };
+  }, [clonedMaterials]);
+
+  const baseFloatY = isBust
+    ? seated
+      ? 0.12
+      : 0.82
+    : seated
+      ? -normHeight * 0.42
+      : 0;
 
   const { actions } = useAnimations(gltf.animations, clonedScene);
 
   useEffect(() => {
     const keys = Object.keys(actions);
     if (keys.length === 0) return;
-    const preferred =
-      actions[keys.find((k) => /idle|stand|walk/i.test(k)) ?? keys[0]];
+    const preferred = seated
+      ? actions[keys.find((k) => /sit|seat|idle|stand/i.test(k)) ?? keys[0]]
+      : actions[keys.find((k) => /idle|stand|walk/i.test(k)) ?? keys[0]];
     preferred?.reset().fadeIn(0.2).play();
     return () => {
       preferred?.fadeOut(0.2);
     };
-  }, [actions]);
+  }, [actions, seated]);
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     if (!rootRef.current) return;
+    const dt = Math.min(delta, 0.05);
     const t = state.clock.elapsedTime;
     const moving = Boolean(isMovingRef?.current) && !seated;
+
+    sharedUniforms.uTime.value = t;
+    sharedUniforms.uSeated.value = seated ? 1.0 : 0.0;
+    sharedUniforms.uWalkSpeed.value = THREE.MathUtils.damp(
+      sharedUniforms.uWalkSpeed.value,
+      moving ? 1.0 : 0.0,
+      10,
+      dt,
+    );
+
+    if (seated) {
+      const rideMicroY =
+        Math.sin(t * 5.2) * 0.012 + Math.sin(t * 11.5) * 0.004;
+      const targetY = baseFloatY + rideMicroY;
+      const targetRotX = Math.cos(t * 2.8) * 0.018;
+      const targetRotZ = Math.sin(t * 2.4) * 0.035;
+
+      rootRef.current.position.y = THREE.MathUtils.damp(
+        rootRef.current.position.y,
+        targetY,
+        12,
+        dt,
+      );
+      rootRef.current.rotation.x = THREE.MathUtils.damp(
+        rootRef.current.rotation.x,
+        targetRotX,
+        10,
+        dt,
+      );
+      rootRef.current.rotation.z = THREE.MathUtils.damp(
+        rootRef.current.rotation.z,
+        targetRotZ,
+        10,
+        dt,
+      );
+      rootRef.current.scale.x = THREE.MathUtils.damp(rootRef.current.scale.x, 1, 12, dt);
+      rootRef.current.scale.y = THREE.MathUtils.damp(rootRef.current.scale.y, 1, 12, dt);
+      rootRef.current.scale.z = THREE.MathUtils.damp(rootRef.current.scale.z, 1, 12, dt);
+      return;
+    }
+
     if (moving) {
-      rootRef.current.position.y = baseFloatY + Math.abs(Math.sin(t * 13)) * 0.07;
-      rootRef.current.rotation.z = Math.sin(t * 13) * 0.03;
+      const stepWave = Math.sin(t * 10);
+      const stepBounce = Math.abs(stepWave);
+      const targetY = baseFloatY + stepBounce * 0.12;
+      const targetRotZ = stepWave * 0.07;
+      const targetRotX = 0.06;
+
+      rootRef.current.position.y = THREE.MathUtils.damp(
+        rootRef.current.position.y,
+        targetY,
+        18,
+        dt,
+      );
+      rootRef.current.rotation.z = THREE.MathUtils.damp(
+        rootRef.current.rotation.z,
+        targetRotZ,
+        16,
+        dt,
+      );
+      rootRef.current.rotation.x = THREE.MathUtils.damp(
+        rootRef.current.rotation.x,
+        targetRotX,
+        12,
+        dt,
+      );
+      rootRef.current.scale.x = THREE.MathUtils.damp(rootRef.current.scale.x, 1, 12, dt);
+      rootRef.current.scale.y = THREE.MathUtils.damp(rootRef.current.scale.y, 1, 12, dt);
+      rootRef.current.scale.z = THREE.MathUtils.damp(rootRef.current.scale.z, 1, 12, dt);
+
+      if (shadowRef.current) {
+        const sScale = 1 - stepBounce * 0.24;
+        shadowRef.current.scale.set(sScale, sScale, 1);
+        const mat = shadowRef.current.material as THREE.MeshBasicMaterial;
+        mat.opacity = 0.28 - stepBounce * 0.1;
+      }
     } else {
-      rootRef.current.position.y = baseFloatY + Math.sin(t * 2.1) * 0.015;
-      rootRef.current.rotation.z = 0;
+      const breath = Math.sin(t * 2.5) * 0.015;
+      const targetY = baseFloatY + breath;
+
+      rootRef.current.position.y = THREE.MathUtils.damp(
+        rootRef.current.position.y,
+        targetY,
+        10,
+        dt,
+      );
+      rootRef.current.rotation.z = THREE.MathUtils.damp(
+        rootRef.current.rotation.z,
+        0,
+        10,
+        dt,
+      );
+      rootRef.current.rotation.x = THREE.MathUtils.damp(
+        rootRef.current.rotation.x,
+        0,
+        10,
+        dt,
+      );
+      rootRef.current.scale.x = THREE.MathUtils.damp(
+        rootRef.current.scale.x,
+        1 + breath * 0.5,
+        8,
+        dt,
+      );
+      rootRef.current.scale.y = THREE.MathUtils.damp(
+        rootRef.current.scale.y,
+        1 + breath,
+        8,
+        dt,
+      );
+      rootRef.current.scale.z = THREE.MathUtils.damp(
+        rootRef.current.scale.z,
+        1 + breath * 0.5,
+        8,
+        dt,
+      );
+
+      if (shadowRef.current) {
+        const sScale = 1 - breath * 1.4;
+        shadowRef.current.scale.set(sScale, sScale, 1);
+        const mat = shadowRef.current.material as THREE.MeshBasicMaterial;
+        mat.opacity = 0.28;
+      }
     }
   });
 
   return (
-    <group scale={scale} position={[0, seated ? -0.15 : 0, 0]}>
-      <group ref={rootRef} position={[0, baseFloatY, 0]} rotation={[0, facingRotY, 0]}>
-        <primitive
-          object={clonedScene}
-          scale={normScale}
-          position={[centerOffset[0], yOffset, centerOffset[1]]}
-        />
+    <group scale={scale}>
+      {!seated && (
+        <mesh
+          ref={shadowRef}
+          rotation={[-Math.PI / 2, 0, 0]}
+          position={[0, 0.025, 0]}
+        >
+          <circleGeometry args={[0.42, 24]} />
+          <meshBasicMaterial
+            color="#1E293B"
+            transparent
+            opacity={0.28}
+            depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
+          />
+        </mesh>
+      )}
+      <group
+        ref={rootRef}
+        position={[0, baseFloatY, 0]}
+        rotation={[0, 0, 0]}
+      >
+        <group rotation={[0, facingRotY, 0]}>
+          <primitive
+            object={clonedScene}
+            scale={normScale}
+            position={[centerOffset[0], yOffset, centerOffset[1]]}
+          />
+        </group>
       </group>
     </group>
   );
@@ -251,9 +702,9 @@ export function BuiltInStylizedAvatar({
       return;
     }
 
-    const stride = moving ? Math.sin(t * 13) : 0;
+    const stride = moving ? Math.sin(t * 10) : 0;
     const targetBounce = moving
-      ? Math.abs(Math.sin(t * 13)) * 0.075
+      ? Math.abs(Math.sin(t * 10)) * 0.075
       : Math.sin(t * 2.2) * 0.015;
 
     if (bodyGroupRef.current) {
@@ -309,7 +760,7 @@ export function BuiltInStylizedAvatar({
     if (headGroupRef.current) {
       headGroupRef.current.rotation.y = THREE.MathUtils.damp(
         headGroupRef.current.rotation.y,
-        moving ? Math.sin(t * 6.5) * 0.04 : Math.sin(t * 1.1) * 0.08,
+        moving ? Math.sin(t * 5.0) * 0.04 : Math.sin(t * 1.1) * 0.08,
         8,
         dt,
       );

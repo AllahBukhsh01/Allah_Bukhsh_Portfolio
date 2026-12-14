@@ -1,17 +1,17 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
   Award,
   ExternalLink,
   FolderKanban,
+  Loader2,
   Pencil,
   Plus,
   Save,
   Search,
   Star,
   Trash2,
-  X,
 } from 'lucide-react';
 import type {
   CertificationItem,
@@ -20,10 +20,12 @@ import type {
 import {
   deleteCertification,
   deleteProject,
+  makeSafeDocId,
   persistCollectionOrder,
   upsertCertification,
   upsertProject,
 } from '../../data/portfolioService';
+import { AdminModal } from './AdminModal';
 import { FileDropzone } from './FileDropzone';
 import { SmartDemoPreview } from './SmartDemoPreview';
 
@@ -35,28 +37,45 @@ type ToastFn = (
 
 interface ProjectsEditorProps {
   projects: ProjectItem[];
+  onSynced: () => Promise<void>;
   onToast: ToastFn;
 }
 
-export function ProjectsEditor({ projects, onToast }: ProjectsEditorProps) {
+export function ProjectsEditor({
+  projects,
+  onSynced,
+  onToast,
+}: ProjectsEditorProps) {
+  const [items, setItems] = useState<ProjectItem[]>(projects);
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<ProjectItem | null>(null);
+  const [isDirty, setIsDirty] = useState(false);
   const [highlightsText, setHighlightsText] = useState('');
   const [techText, setTechText] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [rowBusy, setRowBusy] = useState<{
+    id: string;
+    action: 'toggle' | 'up' | 'down' | 'delete';
+  } | null>(null);
+
+  useEffect(() => {
+    if (saving || rowBusy || isDirty) return;
+    setItems(projects);
+  }, [projects, saving, rowBusy, isDirty]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return projects;
-    return projects.filter(
+    if (!q) return items;
+    return items.filter(
       (p) =>
         p.title.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
         p.techStack.some((t) => t.toLowerCase().includes(q)),
     );
-  }, [projects, search]);
+  }, [items, search]);
 
   const openEditor = (proj: ProjectItem) => {
+    setIsDirty(false);
     setEditing({
       ...proj,
       demoDisplayMode: proj.demoDisplayMode ?? (proj.liveDemoUrl ? 'iframe' : 'card'),
@@ -66,6 +85,17 @@ export function ProjectsEditor({ projects, onToast }: ProjectsEditorProps) {
     });
     setHighlightsText(proj.highlights.join('\n'));
     setTechText(proj.techStack.join(', '));
+  };
+
+  const closeEditor = () => {
+    if (saving) return;
+    setIsDirty(false);
+    setEditing(null);
+  };
+
+  const updateDraft = (patch: Partial<ProjectItem>) => {
+    setIsDirty(true);
+    setEditing((prev) => (prev ? { ...prev, ...patch } : prev));
   };
 
   const startNew = () => {
@@ -85,81 +115,123 @@ export function ProjectsEditor({ projects, onToast }: ProjectsEditorProps) {
       source: 'Portfolio Project',
       accentColor: '#0D9488',
       updatedLabel: '2026',
-      order: projects.length,
+      order: items.length,
     });
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editing) return;
-    setBusy(true);
+    if (!editing || saving) return;
+
+    const resolvedId = editing.id || makeSafeDocId('proj', editing.title);
+    const savedProject: ProjectItem = {
+      ...editing,
+      id: resolvedId,
+      highlights: highlightsText
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean),
+      techStack: techText
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean),
+    };
+
+    const prevItems = items;
+    const exists = prevItems.some((p) => p.id === resolvedId);
+    const optimistic = exists
+      ? prevItems.map((p) => (p.id === resolvedId ? savedProject : p))
+      : [...prevItems, savedProject];
+
+    setItems(optimistic);
+    setSaving(true);
     try {
-      await upsertProject({
-        ...editing,
-        highlights: highlightsText
-          .split('\n')
-          .map((l) => l.trim())
-          .filter(Boolean),
-        techStack: techText
-          .split(',')
-          .map((t) => t.trim())
-          .filter(Boolean),
-      });
-      onToast('success', 'Project saved', editing.title);
+      await upsertProject(savedProject);
+      setIsDirty(false);
       setEditing(null);
+      onToast('success', 'Project saved', savedProject.title);
+      await onSynced();
     } catch (err) {
+      setItems(prevItems);
       onToast(
         'error',
         'Failed to save project',
         err instanceof Error ? err.message : 'Unknown error',
       );
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   };
 
   const handleToggleFeatured = async (proj: ProjectItem) => {
+    if (rowBusy || saving) return;
+    const nextFeatured = !proj.featured;
+    const prevItems = items;
+    setItems(
+      prevItems.map((p) =>
+        p.id === proj.id ? { ...p, featured: nextFeatured } : p,
+      ),
+    );
+    setRowBusy({ id: proj.id, action: 'toggle' });
     try {
-      await upsertProject({ ...proj, featured: !proj.featured });
+      await upsertProject({ ...proj, featured: nextFeatured });
       onToast(
         'success',
-        proj.featured ? 'Removed from 3D Arcade kiosks' : 'Featured in 3D Arcade',
+        nextFeatured ? 'Featured in 3D Arcade' : 'Removed from 3D Arcade kiosks',
         proj.title,
       );
+      await onSynced();
     } catch (err) {
+      setItems(prevItems);
       onToast(
         'error',
         'Update failed',
         err instanceof Error ? err.message : 'Unknown error',
       );
+    } finally {
+      setRowBusy(null);
     }
   };
 
   const handleDelete = async (proj: ProjectItem) => {
-    setBusy(true);
+    if (rowBusy || saving) return;
+    const prevItems = items;
+    setItems(prevItems.filter((p) => p.id !== proj.id));
+    setRowBusy({ id: proj.id, action: 'delete' });
     try {
       await deleteProject(proj.id);
+      if (editing?.id === proj.id) {
+        setIsDirty(false);
+        setEditing(null);
+      }
       onToast('success', 'Project deleted', proj.title);
-      if (editing?.id === proj.id) setEditing(null);
+      await onSynced();
     } catch (err) {
+      setItems(prevItems);
       onToast(
         'error',
         'Delete failed',
         err instanceof Error ? err.message : 'Unknown error',
       );
     } finally {
-      setBusy(false);
+      setRowBusy(null);
     }
   };
 
   const moveProject = async (idx: number, dir: -1 | 1) => {
+    if (rowBusy || saving) return;
     const nextIdx = idx + dir;
-    if (nextIdx < 0 || nextIdx >= projects.length) return;
-    const copy = [...projects];
-    const [item] = copy.splice(idx, 1);
-    copy.splice(nextIdx, 0, item);
+    if (nextIdx < 0 || nextIdx >= items.length) return;
+    const prevItems = items;
+    const copy = [...items];
+    const [moved] = copy.splice(idx, 1);
+    copy.splice(nextIdx, 0, moved);
+    const reindexed = copy.map((p, i) => ({ ...p, order: i }));
+
+    setItems(reindexed);
+    setRowBusy({ id: moved.id, action: dir === -1 ? 'up' : 'down' });
     try {
-      await persistCollectionOrder('projects', copy, (p) => ({
+      await persistCollectionOrder('projects', reindexed, (p) => ({
         title: p.title,
         subtitle: p.subtitle,
         category: p.category,
@@ -176,12 +248,16 @@ export function ProjectsEditor({ projects, onToast }: ProjectsEditorProps) {
         updatedLabel: p.updatedLabel,
       }));
       onToast('success', 'Project order updated');
+      await onSynced();
     } catch (err) {
+      setItems(prevItems);
       onToast(
         'error',
         'Reorder failed',
         err instanceof Error ? err.message : 'Unknown error',
       );
+    } finally {
+      setRowBusy(null);
     }
   };
 
@@ -207,220 +283,214 @@ export function ProjectsEditor({ projects, onToast }: ProjectsEditorProps) {
         </button>
       </div>
 
-      {editing && (
-        <form
-          onSubmit={(e) => void handleSave(e)}
-          className="p-5 sm:p-6 rounded-2xl bg-white border border-teal-500/40 shadow-sm space-y-5"
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-display font-bold text-slate-900">
-              {editing.id ? `Edit: ${editing.title}` : 'New Portfolio Project'}
-            </h3>
-            <button
-              type="button"
-              onClick={() => setEditing(null)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Project Title
-              </label>
-              <input
-                type="text"
-                required
-                value={editing.title}
-                onChange={(e) =>
-                  setEditing({ ...editing, title: e.target.value })
-                }
-                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Subtitle
-              </label>
-              <input
-                type="text"
-                value={editing.subtitle}
-                onChange={(e) =>
-                  setEditing({ ...editing, subtitle: e.target.value })
-                }
-                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Category
-              </label>
-              <input
-                type="text"
-                required
-                value={editing.category}
-                onChange={(e) =>
-                  setEditing({ ...editing, category: e.target.value })
-                }
-                placeholder="Agentic AI & RAG"
-                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
+      <AdminModal
+        open={Boolean(editing)}
+        title={
+          editing?.id
+            ? `Edit: ${editing.title || 'Project'}`
+            : 'New Portfolio Project'
+        }
+        subtitle="Changes sync directly to the 3D Projects Arcade kiosks and project lightbox."
+        busy={saving}
+        maxWidthClass="max-w-3xl"
+        onClose={closeEditor}
+      >
+        {editing && (
+          <form onSubmit={(e) => void handleSave(e)} className="space-y-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Badge Label
+                  Project Title
                 </label>
                 <input
                   type="text"
-                  value={editing.updatedLabel}
-                  onChange={(e) =>
-                    setEditing({ ...editing, updatedLabel: e.target.value })
-                  }
+                  required
+                  value={editing.title}
+                  onChange={(e) => updateDraft({ title: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Subtitle
+                </label>
+                <input
+                  type="text"
+                  value={editing.subtitle}
+                  onChange={(e) => updateDraft({ subtitle: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Category
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editing.category}
+                  onChange={(e) => updateDraft({ category: e.target.value })}
+                  placeholder="Agentic AI & RAG"
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Badge Label
+                  </label>
+                  <input
+                    type="text"
+                    value={editing.updatedLabel}
+                    onChange={(e) =>
+                      updateDraft({ updatedLabel: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Accent Color
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="color"
+                      value={editing.accentColor}
+                      onChange={(e) =>
+                        updateDraft({ accentColor: e.target.value })
+                      }
+                      className="w-9 h-9 rounded-lg border border-stone-200 cursor-pointer shrink-0"
+                    />
+                    <input
+                      type="text"
+                      pattern="^#[0-9A-Fa-f]{6}$"
+                      value={editing.accentColor}
+                      onChange={(e) =>
+                        updateDraft({ accentColor: e.target.value })
+                      }
+                      className="w-full px-2.5 py-2 rounded-xl border border-stone-200 text-xs font-mono"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  GitHub Repository URL
+                </label>
+                <input
+                  type="url"
+                  value={editing.githubUrl}
+                  onChange={(e) => updateDraft({ githubUrl: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono"
                 />
               </div>
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Accent Color
+                  Tech Stack (comma-separated)
                 </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="color"
-                    value={editing.accentColor}
-                    onChange={(e) =>
-                      setEditing({ ...editing, accentColor: e.target.value })
-                    }
-                    className="w-9 h-9 rounded-lg border border-stone-200 cursor-pointer shrink-0"
-                  />
-                  <input
-                    type="text"
-                    pattern="^#[0-9A-Fa-f]{6}$"
-                    value={editing.accentColor}
-                    onChange={(e) =>
-                      setEditing({ ...editing, accentColor: e.target.value })
-                    }
-                    className="w-full px-2.5 py-2 rounded-xl border border-stone-200 text-xs font-mono"
-                  />
-                </div>
+                <input
+                  type="text"
+                  value={techText}
+                  onChange={(e) => {
+                    setIsDirty(true);
+                    setTechText(e.target.value);
+                  }}
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono"
+                />
               </div>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                GitHub Repository URL
+                Description
               </label>
-              <input
-                type="url"
-                value={editing.githubUrl}
-                onChange={(e) =>
-                  setEditing({ ...editing, githubUrl: e.target.value })
-                }
-                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono"
+              <textarea
+                rows={3}
+                value={editing.description}
+                onChange={(e) => updateDraft({ description: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm leading-relaxed"
               />
             </div>
+
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Tech Stack (comma-separated)
+                Module Highlights (one bullet per line)
               </label>
-              <input
-                type="text"
-                value={techText}
-                onChange={(e) => setTechText(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono"
+              <textarea
+                rows={3}
+                value={highlightsText}
+                onChange={(e) => {
+                  setIsDirty(true);
+                  setHighlightsText(e.target.value);
+                }}
+                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm leading-relaxed"
               />
             </div>
-          </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Description
-            </label>
-            <textarea
-              rows={3}
-              value={editing.description}
-              onChange={(e) =>
-                setEditing({ ...editing, description: e.target.value })
-              }
-              className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm leading-relaxed"
+            <FileDropzone
+              label="Project Thumbnail Image"
+              folder="thumbnails"
+              accept="image/png,image/jpeg,image/webp"
+              hint="Displayed on 3D Projects Arcade kiosks and preview cards (PNG, JPG, WebP)."
+              value={editing.thumbnailUrl ?? ''}
+              onChange={(url) => updateDraft({ thumbnailUrl: url })}
+              onToast={onToast}
             />
-          </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Module Highlights (one bullet per line)
-            </label>
-            <textarea
-              rows={3}
-              value={highlightsText}
-              onChange={(e) => setHighlightsText(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm leading-relaxed"
+            <SmartDemoPreview
+              liveDemoUrl={editing.liveDemoUrl ?? ''}
+              demoDisplayMode={editing.demoDisplayMode ?? 'card'}
+              title={editing.title}
+              subtitle={editing.subtitle}
+              thumbnailUrl={editing.thumbnailUrl ?? ''}
+              accentColor={editing.accentColor}
+              onChangeUrl={(url) => updateDraft({ liveDemoUrl: url })}
+              onChangeMode={(mode) => updateDraft({ demoDisplayMode: mode })}
             />
-          </div>
 
-          <FileDropzone
-            label="Project Thumbnail Image"
-            folder="thumbnails"
-            accept="image/png,image/jpeg,image/webp"
-            hint="Displayed on 3D Projects Arcade kiosks and preview cards (PNG, JPG, WebP)."
-            value={editing.thumbnailUrl ?? ''}
-            onChange={(url) => setEditing({ ...editing, thumbnailUrl: url })}
-            onToast={onToast}
-          />
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-stone-200">
+              <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={Boolean(editing.featured)}
+                  onChange={(e) => updateDraft({ featured: e.target.checked })}
+                  className="w-4 h-4 accent-teal-600"
+                />
+                Featured on 3D Projects Arcade Kiosks
+              </label>
 
-          <SmartDemoPreview
-            liveDemoUrl={editing.liveDemoUrl ?? ''}
-            demoDisplayMode={editing.demoDisplayMode ?? 'card'}
-            title={editing.title}
-            subtitle={editing.subtitle}
-            thumbnailUrl={editing.thumbnailUrl ?? ''}
-            accentColor={editing.accentColor}
-            onChangeUrl={(url) => setEditing({ ...editing, liveDemoUrl: url })}
-            onChangeMode={(mode) =>
-              setEditing({ ...editing, demoDisplayMode: mode })
-            }
-          />
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-stone-200">
-            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={Boolean(editing.featured)}
-                onChange={(e) =>
-                  setEditing({ ...editing, featured: e.target.checked })
-                }
-                className="w-4 h-4 accent-teal-600"
-              />
-              Featured on 3D Projects Arcade Kiosks
-            </label>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setEditing(null)}
-                className="px-4 py-2 rounded-xl border border-stone-200 text-xs font-semibold text-slate-700 cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={busy}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
-              >
-                <Save className="w-3.5 h-3.5" />
-                {busy ? 'Saving...' : 'Save Project'}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={closeEditor}
+                  className="px-4 py-2 rounded-xl border border-stone-200 text-xs font-semibold text-slate-700 hover:bg-stone-50 disabled:opacity-50 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+                >
+                  {saving ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                  )}
+                  <span>{saving ? 'Saving...' : 'Save Project'}</span>
+                </button>
+              </div>
             </div>
-          </div>
-        </form>
-      )}
+          </form>
+        )}
+      </AdminModal>
 
       {/* Search bar */}
       <div className="relative max-w-sm">
@@ -440,7 +510,8 @@ export function ProjectsEditor({ projects, onToast }: ProjectsEditorProps) {
       {/* Project List */}
       <div className="space-y-2.5">
         {filtered.map((proj) => {
-          const fullIdx = projects.findIndex((p) => p.id === proj.id);
+          const fullIdx = items.findIndex((p) => p.id === proj.id);
+          const isRowBusy = rowBusy?.id === proj.id;
           return (
             <div
               key={proj.id}
@@ -493,37 +564,50 @@ export function ProjectsEditor({ projects, onToast }: ProjectsEditorProps) {
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
+                  disabled={Boolean(rowBusy)}
                   onClick={() => void handleToggleFeatured(proj)}
                   title="Toggle 3D Arcade Featured"
-                  className={`p-1.5 rounded-lg border cursor-pointer ${
+                  className={`p-1.5 rounded-lg border disabled:opacity-50 cursor-pointer ${
                     proj.featured
                       ? 'border-amber-300 bg-amber-50 text-amber-600'
                       : 'border-stone-200 text-slate-400 hover:text-slate-700'
                   }`}
                 >
-                  <Star
-                    className={`w-3.5 h-3.5 ${proj.featured ? 'fill-amber-400' : ''}`}
-                  />
+                  {isRowBusy && rowBusy?.action === 'toggle' ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Star
+                      className={`w-3.5 h-3.5 ${proj.featured ? 'fill-amber-400' : ''}`}
+                    />
+                  )}
                 </button>
                 {!search && (
                   <>
                     <button
                       type="button"
-                      disabled={fullIdx <= 0}
+                      disabled={fullIdx <= 0 || Boolean(rowBusy)}
                       onClick={() => void moveProject(fullIdx, -1)}
                       aria-label="Move up"
                       className="p-1.5 rounded-lg border border-stone-200 text-slate-600 hover:bg-stone-100 disabled:opacity-30 cursor-pointer"
                     >
-                      <ArrowUp className="w-3.5 h-3.5" />
+                      {isRowBusy && rowBusy?.action === 'up' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <ArrowUp className="w-3.5 h-3.5" />
+                      )}
                     </button>
                     <button
                       type="button"
-                      disabled={fullIdx === projects.length - 1}
+                      disabled={fullIdx === items.length - 1 || Boolean(rowBusy)}
                       onClick={() => void moveProject(fullIdx, 1)}
                       aria-label="Move down"
                       className="p-1.5 rounded-lg border border-stone-200 text-slate-600 hover:bg-stone-100 disabled:opacity-30 cursor-pointer"
                     >
-                      <ArrowDown className="w-3.5 h-3.5" />
+                      {isRowBusy && rowBusy?.action === 'down' ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <ArrowDown className="w-3.5 h-3.5" />
+                      )}
                     </button>
                   </>
                 )}
@@ -537,11 +621,16 @@ export function ProjectsEditor({ projects, onToast }: ProjectsEditorProps) {
                 </button>
                 <button
                   type="button"
+                  disabled={Boolean(rowBusy)}
                   onClick={() => void handleDelete(proj)}
                   aria-label="Delete project"
-                  className="p-1.5 rounded-lg border border-stone-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
+                  className="p-1.5 rounded-lg border border-stone-200 text-rose-600 hover:bg-rose-50 disabled:opacity-50 cursor-pointer"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  {isRowBusy && rowBusy?.action === 'delete' ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-3.5 h-3.5" />
+                  )}
                 </button>
               </div>
             </div>
@@ -554,22 +643,47 @@ export function ProjectsEditor({ projects, onToast }: ProjectsEditorProps) {
 
 interface CertificationsEditorProps {
   certifications: CertificationItem[];
+  onSynced: () => Promise<void>;
   onToast: ToastFn;
 }
 
 export function CertificationsEditor({
   certifications,
+  onSynced,
   onToast,
 }: CertificationsEditorProps) {
+  const [items, setItems] = useState<CertificationItem[]>(certifications);
   const [editing, setEditing] = useState<CertificationItem | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [rowBusy, setRowBusy] = useState<{
+    id: string;
+    action: 'up' | 'down' | 'delete';
+  } | null>(null);
+
+  useEffect(() => {
+    if (saving || rowBusy || isDirty) return;
+    setItems(certifications);
+  }, [certifications, saving, rowBusy, isDirty]);
 
   const openEditor = (cert: CertificationItem) => {
+    setIsDirty(false);
     setEditing({
       ...cert,
       credentialUrl: cert.credentialUrl ?? '',
       imageUrl: cert.imageUrl ?? '',
     });
+  };
+
+  const closeEditor = () => {
+    if (saving) return;
+    setIsDirty(false);
+    setEditing(null);
+  };
+
+  const updateDraft = (patch: Partial<CertificationItem>) => {
+    setIsDirty(true);
+    setEditing((prev) => (prev ? { ...prev, ...patch } : prev));
   };
 
   const startNew = () => {
@@ -583,57 +697,85 @@ export function CertificationsEditor({
       accentColor: '#0D9488',
       serialCode: `CRED-${Date.now().toString().slice(-4)}`,
       imageUrl: '',
-      order: certifications.length,
+      order: items.length,
     });
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editing) return;
-    setBusy(true);
+    if (!editing || saving) return;
+
+    const resolvedId = editing.id || makeSafeDocId('cert', editing.title);
+    const savedCert: CertificationItem = { ...editing, id: resolvedId };
+    const prevItems = items;
+    const exists = prevItems.some((c) => c.id === resolvedId);
+    const optimistic = exists
+      ? prevItems.map((c) => (c.id === resolvedId ? savedCert : c))
+      : [...prevItems, savedCert];
+
+    setItems(optimistic);
+    setSaving(true);
     try {
-      await upsertCertification(editing);
+      await upsertCertification(savedCert);
+      setIsDirty(false);
+      setEditing(null);
       onToast(
         'success',
         'Certification saved',
         'Updated inside 3D Hall of Fame Pavilion.',
       );
-      setEditing(null);
+      await onSynced();
     } catch (err) {
+      setItems(prevItems);
       onToast(
         'error',
         'Failed to save certification',
         err instanceof Error ? err.message : 'Unknown error',
       );
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   };
 
   const handleDelete = async (cert: CertificationItem) => {
-    setBusy(true);
+    if (rowBusy || saving) return;
+    const prevItems = items;
+    setItems(prevItems.filter((c) => c.id !== cert.id));
+    setRowBusy({ id: cert.id, action: 'delete' });
     try {
       await deleteCertification(cert.id);
+      if (editing?.id === cert.id) {
+        setIsDirty(false);
+        setEditing(null);
+      }
       onToast('success', 'Certification removed', cert.title);
+      await onSynced();
     } catch (err) {
+      setItems(prevItems);
       onToast(
         'error',
         'Delete failed',
         err instanceof Error ? err.message : 'Unknown error',
       );
     } finally {
-      setBusy(false);
+      setRowBusy(null);
     }
   };
 
   const moveCert = async (idx: number, dir: -1 | 1) => {
+    if (rowBusy || saving) return;
     const nextIdx = idx + dir;
-    if (nextIdx < 0 || nextIdx >= certifications.length) return;
-    const copy = [...certifications];
-    const [item] = copy.splice(idx, 1);
-    copy.splice(nextIdx, 0, item);
+    if (nextIdx < 0 || nextIdx >= items.length) return;
+    const prevItems = items;
+    const copy = [...items];
+    const [moved] = copy.splice(idx, 1);
+    copy.splice(nextIdx, 0, moved);
+    const reindexed = copy.map((c, i) => ({ ...c, order: i }));
+
+    setItems(reindexed);
+    setRowBusy({ id: moved.id, action: dir === -1 ? 'up' : 'down' });
     try {
-      await persistCollectionOrder('certifications', copy, (c) => ({
+      await persistCollectionOrder('certifications', reindexed, (c) => ({
         title: c.title,
         issuer: c.issuer,
         date: c.date,
@@ -644,12 +786,16 @@ export function CertificationsEditor({
         imageUrl: c.imageUrl ?? '',
       }));
       onToast('success', 'Certification order updated');
+      await onSynced();
     } catch (err) {
+      setItems(prevItems);
       onToast(
         'error',
         'Reorder failed',
         err instanceof Error ? err.message : 'Unknown error',
       );
+    } finally {
+      setRowBusy(null);
     }
   };
 
@@ -675,238 +821,254 @@ export function CertificationsEditor({
         </button>
       </div>
 
-      {editing && (
-        <form
-          onSubmit={(e) => void handleSave(e)}
-          className="p-5 sm:p-6 rounded-2xl bg-white border border-teal-500/40 shadow-sm space-y-4"
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-display font-bold text-slate-900">
-              {editing.id ? `Edit: ${editing.title}` : 'New Certification'}
-            </h3>
-            <button
-              type="button"
-              onClick={() => setEditing(null)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Certificate Title
-              </label>
-              <input
-                type="text"
-                required
-                value={editing.title}
-                onChange={(e) =>
-                  setEditing({ ...editing, title: e.target.value })
-                }
-                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Issuer
-              </label>
-              <input
-                type="text"
-                required
-                value={editing.issuer}
-                onChange={(e) =>
-                  setEditing({ ...editing, issuer: e.target.value })
-                }
-                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Issue Date
-              </label>
-              <input
-                type="text"
-                required
-                value={editing.date}
-                onChange={(e) =>
-                  setEditing({ ...editing, date: e.target.value })
-                }
-                placeholder="e.g. Jun 2026"
-                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
+      <AdminModal
+        open={Boolean(editing)}
+        title={
+          editing?.id
+            ? `Edit: ${editing.title || 'Certification'}`
+            : 'New Certification'
+        }
+        subtitle="Displayed on the 3D Certifications Pavilion frames and credential lightbox."
+        busy={saving}
+        maxWidthClass="max-w-2xl"
+        onClose={closeEditor}
+      >
+        {editing && (
+          <form onSubmit={(e) => void handleSave(e)} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Credential ID / Serial
+                  Certificate Title
                 </label>
                 <input
                   type="text"
-                  value={editing.serialCode}
-                  onChange={(e) =>
-                    setEditing({ ...editing, serialCode: e.target.value })
-                  }
-                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono"
+                  required
+                  value={editing.title}
+                  onChange={(e) => updateDraft({ title: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Frame Color
+                  Issuer
                 </label>
                 <input
-                  type="color"
-                  value={editing.accentColor}
+                  type="text"
+                  required
+                  value={editing.issuer}
+                  onChange={(e) => updateDraft({ issuer: e.target.value })}
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Issue Date
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={editing.date}
+                  onChange={(e) => updateDraft({ date: e.target.value })}
+                  placeholder="e.g. Jun 2026"
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Credential ID / Serial
+                  </label>
+                  <input
+                    type="text"
+                    value={editing.serialCode}
+                    onChange={(e) =>
+                      updateDraft({ serialCode: e.target.value })
+                    }
+                    className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Frame Color
+                  </label>
+                  <input
+                    type="color"
+                    value={editing.accentColor}
+                    onChange={(e) =>
+                      updateDraft({ accentColor: e.target.value })
+                    }
+                    className="w-full h-9 rounded-xl border border-stone-200 cursor-pointer"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Skills / Credential Scope
+                </label>
+                <input
+                  type="text"
+                  value={editing.credentialScope}
                   onChange={(e) =>
-                    setEditing({ ...editing, accentColor: e.target.value })
+                    updateDraft({ credentialScope: e.target.value })
                   }
-                  className="w-full h-9 rounded-xl border border-stone-200 cursor-pointer"
+                  placeholder="Agent Architecture · Tool Use · Reasoning Loops"
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Credential Verification URL
+                </label>
+                <input
+                  type="url"
+                  value={editing.credentialUrl ?? ''}
+                  onChange={(e) =>
+                    updateDraft({ credentialUrl: e.target.value })
+                  }
+                  placeholder="https://www.coursera.org/verify/..."
+                  className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono"
                 />
               </div>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Skills / Credential Scope
-              </label>
-              <input
-                type="text"
-                value={editing.credentialScope}
-                onChange={(e) =>
-                  setEditing({ ...editing, credentialScope: e.target.value })
-                }
-                placeholder="Agent Architecture · Tool Use · Reasoning Loops"
-                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm"
-              />
+            <FileDropzone
+              label="Certificate Image (PNG / JPG / WebP)"
+              folder="certificates"
+              accept="image/png,image/jpeg,image/webp"
+              hint="Renders directly on the 3D Certifications Pavilion frame and full lightbox view."
+              value={editing.imageUrl ?? ''}
+              onChange={(url) => updateDraft({ imageUrl: url })}
+              onToast={onToast}
+            />
+
+            <div className="flex justify-end gap-2 pt-3 border-t border-stone-200">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={closeEditor}
+                className="px-4 py-2 rounded-xl border border-stone-200 text-xs font-semibold text-slate-700 hover:bg-stone-50 disabled:opacity-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
+              >
+                {saving ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Save className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+                <span>{saving ? 'Saving...' : 'Save Certificate'}</span>
+              </button>
             </div>
-            <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Credential Verification URL
-              </label>
-              <input
-                type="url"
-                value={editing.credentialUrl ?? ''}
-                onChange={(e) =>
-                  setEditing({ ...editing, credentialUrl: e.target.value })
-                }
-                placeholder="https://www.coursera.org/verify/..."
-                className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono"
-              />
-            </div>
-          </div>
-
-          <FileDropzone
-            label="Certificate Image (PNG / JPG / WebP)"
-            folder="certificates"
-            accept="image/png,image/jpeg,image/webp"
-            hint="Renders directly on the 3D Certifications Pavilion frame and full lightbox view."
-            value={editing.imageUrl ?? ''}
-            onChange={(url) => setEditing({ ...editing, imageUrl: url })}
-            onToast={onToast}
-          />
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setEditing(null)}
-              className="px-4 py-2 rounded-xl border border-stone-200 text-xs font-semibold text-slate-700 cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={busy}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
-            >
-              <Save className="w-3.5 h-3.5" />
-              {busy ? 'Saving...' : 'Save Certificate'}
-            </button>
-          </div>
-        </form>
-      )}
+          </form>
+        )}
+      </AdminModal>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {certifications.map((cert, idx) => (
-          <div
-            key={cert.id}
-            className="p-4 rounded-2xl bg-white border border-stone-200 flex flex-col justify-between gap-4"
-          >
-            <div className="flex items-start gap-3.5">
-              {cert.imageUrl ? (
-                <img
-                  src={cert.imageUrl}
-                  alt={cert.title}
-                  className="w-20 h-14 rounded-xl object-cover border border-stone-200 shrink-0"
-                />
-              ) : (
-                <div
-                  className="w-12 h-12 rounded-xl flex items-center justify-center text-white shrink-0"
-                  style={{ backgroundColor: cert.accentColor }}
-                >
-                  <Award className="w-5 h-5" aria-hidden="true" />
+        {items.map((cert, idx) => {
+          const isRowBusy = rowBusy?.id === cert.id;
+          return (
+            <div
+              key={cert.id}
+              className="p-4 rounded-2xl bg-white border border-stone-200 flex flex-col justify-between gap-4"
+            >
+              <div className="flex items-start gap-3.5">
+                {cert.imageUrl ? (
+                  <img
+                    src={cert.imageUrl}
+                    alt={cert.title}
+                    className="w-20 h-14 rounded-xl object-cover border border-stone-200 shrink-0"
+                  />
+                ) : (
+                  <div
+                    className="w-12 h-12 rounded-xl flex items-center justify-center text-white shrink-0"
+                    style={{ backgroundColor: cert.accentColor }}
+                  >
+                    <Award className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                )}
+
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-mono text-teal-700">
+                    {cert.issuer} · {cert.date}
+                  </p>
+                  <h4 className="mt-0.5 text-sm font-display font-bold text-slate-900 leading-snug">
+                    {cert.title}
+                  </h4>
+                  <p className="mt-1 text-xs text-slate-500 font-mono">
+                    {cert.serialCode}
+                  </p>
                 </div>
-              )}
+              </div>
 
-              <div className="min-w-0 flex-1">
-                <p className="text-xs font-mono text-teal-700">
-                  {cert.issuer} · {cert.date}
-                </p>
-                <h4 className="mt-0.5 text-sm font-display font-bold text-slate-900 leading-snug">
-                  {cert.title}
-                </h4>
-                <p className="mt-1 text-xs text-slate-500 font-mono">
-                  {cert.serialCode}
-                </p>
+              <div className="flex items-center justify-between pt-3 border-t border-stone-200/80">
+                <div className="text-xs text-slate-500 truncate max-w-[55%]">
+                  {cert.credentialScope}
+                </div>
+
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    disabled={idx === 0 || Boolean(rowBusy)}
+                    onClick={() => void moveCert(idx, -1)}
+                    aria-label="Move up"
+                    className="p-1.5 rounded-lg border border-stone-200 text-slate-600 hover:bg-stone-100 disabled:opacity-30 cursor-pointer"
+                  >
+                    {isRowBusy && rowBusy?.action === 'up' ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={idx === items.length - 1 || Boolean(rowBusy)}
+                    onClick={() => void moveCert(idx, 1)}
+                    aria-label="Move down"
+                    className="p-1.5 rounded-lg border border-stone-200 text-slate-600 hover:bg-stone-100 disabled:opacity-30 cursor-pointer"
+                  >
+                    {isRowBusy && rowBusy?.action === 'down' ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openEditor(cert)}
+                    aria-label="Edit certificate"
+                    className="p-1.5 rounded-lg border border-stone-200 text-slate-600 hover:bg-stone-100 cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={Boolean(rowBusy)}
+                    onClick={() => void handleDelete(cert)}
+                    aria-label="Delete certificate"
+                    className="p-1.5 rounded-lg border border-stone-200 text-rose-600 hover:bg-rose-50 disabled:opacity-50 cursor-pointer"
+                  >
+                    {isRowBusy && rowBusy?.action === 'delete' ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Trash2 className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
-
-            <div className="flex items-center justify-between pt-3 border-t border-stone-200/80">
-              <div className="text-xs text-slate-500 truncate max-w-[55%]">
-                {cert.credentialScope}
-              </div>
-
-              <div className="flex items-center gap-1 shrink-0">
-                <button
-                  type="button"
-                  disabled={idx === 0}
-                  onClick={() => void moveCert(idx, -1)}
-                  className="p-1.5 rounded-lg border border-stone-200 text-slate-600 hover:bg-stone-100 disabled:opacity-30 cursor-pointer"
-                >
-                  <ArrowUp className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  disabled={idx === certifications.length - 1}
-                  onClick={() => void moveCert(idx, 1)}
-                  className="p-1.5 rounded-lg border border-stone-200 text-slate-600 hover:bg-stone-100 disabled:opacity-30 cursor-pointer"
-                >
-                  <ArrowDown className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openEditor(cert)}
-                  className="p-1.5 rounded-lg border border-stone-200 text-slate-600 hover:bg-stone-100 cursor-pointer"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void handleDelete(cert)}
-                  className="p-1.5 rounded-lg border border-stone-200 text-rose-600 hover:bg-rose-50 cursor-pointer"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

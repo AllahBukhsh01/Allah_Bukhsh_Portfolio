@@ -22,7 +22,7 @@ export function ProjectedHtml({
   position = [0, 0, 0],
   center = false,
   distanceFactor,
-  zIndexRange = [16777271, 0],
+  zIndexRange = [10, 0],
   style,
   className,
   children,
@@ -33,7 +33,7 @@ export function ProjectedHtml({
   const [el] = useState(() => {
     const div = document.createElement('div');
     div.style.cssText =
-      'position:absolute;top:0;left:0;transform-origin:0 0;pointer-events:none;display:none;';
+      'position:absolute;top:0;left:0;transform-origin:0 0;pointer-events:none;display:none;will-change:transform;backface-visibility:hidden;-webkit-font-smoothing:antialiased;';
     return div;
   });
 
@@ -57,7 +57,7 @@ export function ProjectedHtml({
     _delta.subVectors(_objPos, _camPos);
     camera.getWorldDirection(_camDir);
 
-    const isBehind = _delta.angleTo(_camDir) > Math.PI / 2;
+    const isBehind = _delta.dot(_camDir) <= 0.15;
     if (isBehind) {
       if (lastVisible.current) {
         lastVisible.current = false;
@@ -82,6 +82,7 @@ export function ProjectedHtml({
         scale = distanceFactor / scaleFOV;
       }
     }
+    scale = Math.min(1.4, Math.max(0.55, scale));
 
     const child = el.firstElementChild as HTMLElement | null;
     const rawHalfW = ((child?.offsetWidth || 168) * scale) / 2;
@@ -89,13 +90,12 @@ export function ProjectedHtml({
     const padX = Math.min(130, Math.max(48, rawHalfW + 10));
     const padY = Math.min(54, Math.max(24, rawHalfH + 8));
 
-    // Hide badges that are genuinely far off-screen when zoomed in,
-    // while smoothly clamping edge badges inside the safe viewport area.
+    // Hide badges only when far outside the viewport so edge badges never pop during orbit
     const outOfBounds =
-      x < -padX * 2.2 ||
-      x > size.width + padX * 2.2 ||
-      y < -padY * 2.5 ||
-      y > size.height + padY * 2.5;
+      x < -padX * 3.5 ||
+      x > size.width + padX * 3.5 ||
+      y < -padY * 3.5 ||
+      y > size.height + padY * 3.5;
 
     if (outOfBounds) {
       if (lastVisible.current) {
@@ -123,18 +123,24 @@ export function ProjectedHtml({
 
     const A = (zIndexRange[1] - zIndexRange[0]) / (camera.far - camera.near);
     const B = zIndexRange[1] - A * camera.far;
-    const zIndex = Math.round(A * dist + B);
+    const minZ = Math.min(zIndexRange[0], zIndexRange[1]);
+    const maxZ = Math.max(zIndexRange[0], zIndexRange[1]);
+    const zIndex = Math.min(maxZ, Math.max(minZ, Math.round(A * dist + B)));
+
+    const rx = Math.round(x * 10) / 10;
+    const ry = Math.round(y * 10) / 10;
+    const rScale = Math.round(scale * 1000) / 1000;
 
     if (
       Number.isNaN(lastX.current) ||
-      Math.abs(lastX.current - x) > 0.05 ||
-      Math.abs(lastY.current - y) > 0.05 ||
-      Math.abs(lastScale.current - scale) > 0.001
+      Math.abs(lastX.current - rx) >= 0.1 ||
+      Math.abs(lastY.current - ry) >= 0.1 ||
+      Math.abs(lastScale.current - rScale) >= 0.002
     ) {
-      lastX.current = x;
-      lastY.current = y;
-      lastScale.current = scale;
-      el.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale})`;
+      lastX.current = rx;
+      lastY.current = ry;
+      lastScale.current = rScale;
+      el.style.transform = `translate3d(${rx}px,${ry}px,0) scale(${rScale})`;
     }
 
     if (lastZ.current !== zIndex) {
@@ -179,6 +185,8 @@ export function ProjectedHtml({
           position: 'absolute',
           transform: center ? 'translate3d(-50%,-50%,0)' : 'none',
           pointerEvents: style?.pointerEvents ?? 'auto',
+          willChange: 'transform',
+          backfaceVisibility: 'hidden',
           ...style,
         }}
       >

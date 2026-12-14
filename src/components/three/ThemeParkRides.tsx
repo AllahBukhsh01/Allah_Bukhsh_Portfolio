@@ -13,13 +13,15 @@ const WALKABLE_ZONES: [number, number, number, number][] = [
   [-9.8, -4.8, -3.2, 0.8],
   [-6.8, 6.8, -20.5, -9.8],
   [-1.8, 1.8, -10.8, -4.8],
-  [8.6, 18.4, -13.4, -3.6],
-  [4.6, 10.6, -7.8, -1.6],
-  [6.0, 10.8, -13.8, -9.4],
-  [7.2, 13.8, 5.8, 11.2],
-  [4.0, 9.0, 2.8, 7.5],
-  [14.2, 20.8, 10.8, 17.2],
-  [12.0, 16.4, 9.2, 13.4],
+  [10.7, 20.1, -14.9, -5.5],
+  [4.4, 8.6, -7.0, -3.4],
+  [7.4, 11.4, -8.5, -5.0],
+  [6.8, 11.2, -14.2, -11.0],
+  [8.4, 14.4, 5.6, 10.4],
+  [4.2, 7.0, 2.8, 5.8],
+  [6.4, 9.2, 4.4, 7.0],
+  [8.5, 13.5, -2.3, 2.3],
+  [5.0, 8.8, -1.2, 1.2],
   [-14.0, -7.0, 6.0, 13.0],
   [-9.6, -4.0, 3.2, 8.8],
 ];
@@ -342,8 +344,8 @@ function VoxelRollerCoaster({
         </RoundedBox>
 
         {isRiding && (
-          <group position={[0, 0.22, -0.05]}>
-            <SeatedVoxelExplorer scale={0.78} avatarUrl={avatarUrl} />
+          <group position={[0, 0.27, -0.05]}>
+            <SeatedVoxelExplorer scale={0.76} avatarUrl={avatarUrl} />
           </group>
         )}
 
@@ -399,10 +401,9 @@ function AISafariJeep({
           new THREE.Vector3(0, 0, 2.5),
           new THREE.Vector3(-10.2, 0, -1.6),
           new THREE.Vector3(0, 0, -14.2),
-          new THREE.Vector3(13.2, 0, -8.2),
-          new THREE.Vector3(10.5, 0, 8.2),
-          new THREE.Vector3(16.8, 0, 13.2),
-          new THREE.Vector3(10.5, 0, 8.2),
+          new THREE.Vector3(15.4, 0, -9.9),
+          new THREE.Vector3(10.6, 0, 0.0),
+          new THREE.Vector3(11.4, 0, 8.0),
           new THREE.Vector3(-10.2, 0, 9.2),
         ],
         true,
@@ -447,7 +448,7 @@ function AISafariJeep({
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
-    const speed = 2.0;
+    const maxSpeed = 4.8;
     const t = state.clock.elapsedTime;
     let wheelSpeed = 0;
 
@@ -456,7 +457,7 @@ function AISafariJeep({
     }
 
     if (mode === 'drive') {
-      const turnRate = 1.8;
+      const turnRate = 2.4;
       const keys = keysRef.current;
       let rawRight =
         (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) -
@@ -489,11 +490,11 @@ function AISafariJeep({
           dirZ /= len;
         }
 
-        const accelAlpha = 1 - Math.exp(-3.5 * dt);
+        const accelAlpha = Math.min(1, 6 * dt);
         jeepVelRef.current.x = THREE.MathUtils.lerp(jeepVelRef.current.x, dirX, accelAlpha);
         jeepVelRef.current.z = THREE.MathUtils.lerp(jeepVelRef.current.z, dirZ, accelAlpha);
       } else {
-        const frictionAlpha = 1 - Math.exp(-5.0 * dt);
+        const frictionAlpha = Math.min(1, 6 * dt);
         jeepVelRef.current.x = THREE.MathUtils.lerp(jeepVelRef.current.x, 0, frictionAlpha);
         jeepVelRef.current.z = THREE.MathUtils.lerp(jeepVelRef.current.z, 0, frictionAlpha);
       }
@@ -506,8 +507,8 @@ function AISafariJeep({
       }
 
       if (curDirLen > 0.01) {
-        const nextX = jeepPosRef.current.x + jeepVelRef.current.x * dt * speed;
-        const nextZ = jeepPosRef.current.z + jeepVelRef.current.z * dt * speed;
+        const nextX = jeepPosRef.current.x + jeepVelRef.current.x * dt * maxSpeed;
+        const nextZ = jeepPosRef.current.z + jeepVelRef.current.z * dt * maxSpeed;
 
         if (isPointWalkable(nextX, jeepPosRef.current.z)) {
           jeepPosRef.current.x = nextX;
@@ -532,7 +533,7 @@ function AISafariJeep({
             jeepRotRef.current += Math.sign(diff) * maxTurn;
           }
         }
-        wheelSpeed = curDirLen * speed;
+        wheelSpeed = curDirLen * maxSpeed;
       }
 
       playerPosRef.current.x = jeepPosRef.current.x;
@@ -547,7 +548,7 @@ function AISafariJeep({
       jeepRotRef.current = Math.atan2(tan.x, tan.z);
       playerPosRef.current.x = p.x;
       playerPosRef.current.z = p.z;
-      wheelSpeed = speed;
+      wheelSpeed = 3.3;
 
       const u = autoURef.current;
       let stopIdx = 0;
@@ -613,7 +614,13 @@ function AISafariJeep({
       }}
     >
       {!isRiding && (
-        <ProjectedHtml position={[0, 2.0, 0]} center distanceFactor={14} zIndexRange={[1, 10]}>
+        <ProjectedHtml
+          position={[0, 2.0, 0]}
+          center
+          distanceFactor={14}
+          zIndexRange={[10, 0]}
+          style={{ pointerEvents: 'auto', willChange: 'transform', backfaceVisibility: 'hidden' }}
+        >
           <button
             type="button"
             onClick={(e) => {
@@ -708,8 +715,8 @@ function AISafariJeep({
       ))}
 
       {isRiding && (
-        <group position={[0, 0.56, -0.15]}>
-          <SeatedVoxelExplorer scale={0.78} avatarUrl={avatarUrl} />
+        <group position={[0, 0.46, -0.15]}>
+          <SeatedVoxelExplorer scale={0.7} avatarUrl={avatarUrl} />
         </group>
       )}
     </group>
@@ -819,7 +826,13 @@ function GiantFerrisWheel({
       }}
     >
       {!isRiding && (
-        <ProjectedHtml position={[0, 12.8, 0]} center distanceFactor={14} zIndexRange={[1, 10]}>
+        <ProjectedHtml
+          position={[0, 12.8, 0]}
+          center
+          distanceFactor={14}
+          zIndexRange={[10, 0]}
+          style={{ pointerEvents: 'auto', willChange: 'transform', backfaceVisibility: 'hidden' }}
+        >
           <button
             type="button"
             onClick={(e) => {
@@ -1035,7 +1048,7 @@ function BumperPodsArena({
 
   useFrame((state, delta) => {
     const dt = Math.min(delta, 0.05);
-    const speed = 2.0;
+    const maxSpeed = 4.8;
     const t = state.clock.elapsedTime;
 
     const npcs = [
@@ -1066,7 +1079,7 @@ function BumperPodsArena({
     });
 
     if (isRiding) {
-      const turnRate = 1.8;
+      const turnRate = 2.4;
       const p = playerState.current;
       const keys = keysRef.current;
       let rawRight =
@@ -1098,11 +1111,11 @@ function BumperPodsArena({
           dirX /= len;
           dirZ /= len;
         }
-        const accelAlpha = 1 - Math.exp(-3.5 * dt);
+        const accelAlpha = Math.min(1, 6 * dt);
         p.vx = THREE.MathUtils.lerp(p.vx, dirX, accelAlpha);
         p.vz = THREE.MathUtils.lerp(p.vz, dirZ, accelAlpha);
       } else {
-        const frictionAlpha = 1 - Math.exp(-4.5 * dt);
+        const frictionAlpha = Math.min(1, 6 * dt);
         p.vx = THREE.MathUtils.lerp(p.vx, 0, frictionAlpha);
         p.vz = THREE.MathUtils.lerp(p.vz, 0, frictionAlpha);
       }
@@ -1127,9 +1140,9 @@ function BumperPodsArena({
         }
       }
 
-      // Strictly once per frame using dt * speed
-      p.x += p.vx * dt * speed;
-      p.z += p.vz * dt * speed;
+      // Strictly once per frame using dt * maxSpeed
+      p.x += p.vx * dt * maxSpeed;
+      p.z += p.vz * dt * maxSpeed;
 
       const dx = p.x - arenaCenter.x;
       const dz = p.z - arenaCenter.z;
@@ -1234,7 +1247,15 @@ function BumperPodsArena({
         rotation={[-Math.PI / 2, 0, 0]}
       >
         <ringGeometry args={[arenaRadius - 0.18, arenaRadius + 0.12, 8]} />
-        <meshBasicMaterial color="#EC4899" transparent opacity={0.8} />
+        <meshBasicMaterial
+          color="#EC4899"
+          transparent
+          opacity={0.8}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
+        />
       </mesh>
 
       <group

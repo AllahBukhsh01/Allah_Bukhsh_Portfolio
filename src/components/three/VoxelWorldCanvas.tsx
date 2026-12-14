@@ -209,7 +209,10 @@ export function VoxelWorldCanvas({
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 768);
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      document.body.style.cursor = 'auto';
+    };
   }, []);
 
   if (contextLost) {
@@ -242,6 +245,7 @@ export function VoxelWorldCanvas({
         }}
         gl={{
           antialias: !isSoftwareGl,
+          logarithmicDepthBuffer: true,
           powerPreference: 'high-performance',
           toneMapping: THREE.ACESFilmicToneMapping,
           toneMappingExposure: 0.96,
@@ -292,7 +296,7 @@ export function VoxelWorldCanvas({
 
         {!isSoftwareGl && (
           <ContactShadows
-            position={[0, 0.015, 0]}
+            position={[0, 0.008, 0]}
             opacity={0.3}
             scale={48}
             blur={2.2}
@@ -313,7 +317,7 @@ export function VoxelWorldCanvas({
           screenSpacePanning={false}
           enableZoom
           minDistance={6}
-          maxDistance={48}
+          maxDistance={78}
           minPolarAngle={0.18}
           maxPolarAngle={Math.PI / 2.15}
           mouseButtons={{

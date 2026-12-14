@@ -63,8 +63,12 @@ export function FileDropzone({
         {value && (
           <button
             type="button"
-            onClick={() => onChange('')}
-            className="inline-flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700 font-medium cursor-pointer"
+            disabled={uploading}
+            onClick={(e) => {
+              e.stopPropagation();
+              onChange('');
+            }}
+            className="inline-flex items-center gap-1 text-xs text-rose-600 hover:text-rose-700 disabled:opacity-50 font-medium cursor-pointer"
           >
             <Trash2 className="w-3 h-3" aria-hidden="true" />
             Clear
@@ -75,15 +79,17 @@ export function FileDropzone({
       <div
         onDragOver={(e) => {
           e.preventDefault();
-          setDragging(true);
+          if (!uploading) setDragging(true);
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={(e) => {
           e.preventDefault();
           setDragging(false);
-          void handleFiles(e.dataTransfer.files);
+          if (!uploading) void handleFiles(e.dataTransfer.files);
         }}
-        onClick={() => inputRef.current?.click()}
+        onClick={() => {
+          if (!uploading) inputRef.current?.click();
+        }}
         className={`relative rounded-xl border border-dashed p-4 transition-colors cursor-pointer flex items-center gap-4 ${
           dragging
             ? 'border-teal-500 bg-teal-50/70'

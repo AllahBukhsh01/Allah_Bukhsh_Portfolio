@@ -1,10 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   collection,
   doc,
+  getDoc,
+  getDocs,
   limit,
   onSnapshot,
   query,
+  type DocumentSnapshot,
+  type QuerySnapshot,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
@@ -38,9 +42,177 @@ export interface LivePortfolioState {
   worldConfig: WorldConfig;
   loading: boolean;
   isLiveSynced: boolean;
+  refreshFromFirestore: () => Promise<void>;
 }
 
-export function usePortfolioData(): LivePortfolioState {
+export interface UsePortfolioDataOptions {
+  pauseLiveSnapshots?: boolean;
+}
+
+function parseProfileSnap(
+  snap: DocumentSnapshot,
+): Omit<ProfileSettings, 'education'> | null {
+  if (!snap.exists()) return null;
+  const d = snap.data();
+  return {
+    name: String(d.name || PROFILE.name),
+    role: String(d.role || PROFILE.role),
+    headline: String(d.headline || PROFILE.headline),
+    summary: String(d.summary || PROFILE.summary),
+    availabilityStatus: String(
+      d.availabilityStatus || PROFILE.availabilityStatus,
+    ),
+    statusBadgeMode:
+      d.statusBadgeMode === 'open_to_work' || d.statusBadgeMode === 'hidden'
+        ? d.statusBadgeMode
+        : d.statusBadgeMode === 'company'
+          ? 'company'
+          : (PROFILE.statusBadgeMode ?? 'company'),
+    statusBadgeLabel:
+      typeof d.statusBadgeLabel === 'string'
+        ? d.statusBadgeLabel
+        : (PROFILE.statusBadgeLabel ?? 'Currently at'),
+    companyLogoUrl: typeof d.companyLogoUrl === 'string' ? d.companyLogoUrl : '',
+    openToWorkBadgeUrl:
+      typeof d.openToWorkBadgeUrl === 'string' ? d.openToWorkBadgeUrl : '',
+    email: String(d.email || PROFILE.email),
+    phone: String(d.phone || PROFILE.phone),
+    location: String(d.location || PROFILE.location),
+    githubHandle: String(d.githubHandle || PROFILE.githubHandle),
+    githubUrl: String(d.githubUrl || PROFILE.githubUrl),
+    linkedinUrl: String(d.linkedinUrl || PROFILE.linkedinUrl),
+    resumePdfPath: String(d.resumePdfPath || PROFILE.resumePdfPath),
+    avatarGlbUrl: d.avatarGlbUrl ? String(d.avatarGlbUrl) : null,
+    githubBio: String(d.githubBio || PROFILE.githubBio),
+  };
+}
+
+function parseWorldSnap(snap: DocumentSnapshot): WorldConfig | null {
+  if (!snap.exists()) return null;
+  const d = snap.data();
+  return {
+    accentColor: String(d.accentColor || DEFAULT_WORLD_CONFIG.accentColor),
+    sunlightIntensity:
+      typeof d.sunlightIntensity === 'number'
+        ? d.sunlightIntensity
+        : DEFAULT_WORLD_CONFIG.sunlightIntensity,
+    enableThemePark:
+      typeof d.enableThemePark === 'boolean'
+        ? d.enableThemePark
+        : DEFAULT_WORLD_CONFIG.enableThemePark,
+    welcomeMessage: String(
+      d.welcomeMessage || DEFAULT_WORLD_CONFIG.welcomeMessage,
+    ),
+    seeded: Boolean(d.seeded),
+  };
+}
+
+function parseSkillsEduSnap(
+  snap: QuerySnapshot,
+): (SkillEntry | EducationEntry)[] | null {
+  if (snap.empty) return null;
+  return snap.docs.map((docSnap) => {
+    const d = docSnap.data();
+    if (d.entryType === 'education') {
+      return {
+        id: docSnap.id,
+        entryType: 'education',
+        degree: String(d.degree || ''),
+        institution: String(d.institution || ''),
+        period: String(d.period || ''),
+        cgpa: String(d.cgpa || ''),
+        details: String(d.details || ''),
+        order: typeof d.order === 'number' ? d.order : 0,
+      };
+    }
+    return {
+      id: docSnap.id,
+      entryType: 'skill',
+      name: String(d.name || ''),
+      category: String(d.category || 'General'),
+      proficiency: typeof d.proficiency === 'number' ? d.proficiency : 85,
+      icon: String(d.icon || 'brain'),
+      order: typeof d.order === 'number' ? d.order : 0,
+    };
+  });
+}
+
+function parseProjectsSnap(snap: QuerySnapshot): ProjectItem[] | null {
+  if (snap.empty) return null;
+  return snap.docs
+    .map((docSnap) => {
+      const d = docSnap.data();
+      return {
+        id: docSnap.id,
+        title: String(d.title || ''),
+        subtitle: String(d.subtitle || ''),
+        category: String(d.category || 'Agentic AI & RAG'),
+        description: String(d.description || ''),
+        highlights: Array.isArray(d.highlights)
+          ? d.highlights.map(String)
+          : [],
+        techStack: Array.isArray(d.techStack) ? d.techStack.map(String) : [],
+        githubUrl: String(d.githubUrl || ''),
+        liveDemoUrl: d.liveDemoUrl ? String(d.liveDemoUrl) : undefined,
+        thumbnailUrl: d.thumbnailUrl ? String(d.thumbnailUrl) : undefined,
+        demoDisplayMode:
+          d.demoDisplayMode === 'iframe' ? ('iframe' as const) : ('card' as const),
+        featured: Boolean(d.featured),
+        source: String(d.source || 'Portfolio Project'),
+        accentColor: String(d.accentColor || '#0D9488'),
+        updatedLabel: String(d.updatedLabel || 'Updated'),
+        order: typeof d.order === 'number' ? d.order : 0,
+      };
+    })
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+}
+
+function parseCertsSnap(snap: QuerySnapshot): CertificationItem[] | null {
+  if (snap.empty) return null;
+  return snap.docs
+    .map((docSnap) => {
+      const d = docSnap.data();
+      return {
+        id: docSnap.id,
+        title: String(d.title || ''),
+        issuer: String(d.issuer || ''),
+        date: String(d.date || ''),
+        credentialScope: String(d.credentialScope || ''),
+        credentialUrl: d.credentialUrl ? String(d.credentialUrl) : undefined,
+        accentColor: String(d.accentColor || '#0D9488'),
+        serialCode: String(d.serialCode || ''),
+        imageUrl: d.imageUrl ? String(d.imageUrl) : undefined,
+        order: typeof d.order === 'number' ? d.order : 0,
+      };
+    })
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+}
+
+function parseExpSnap(snap: QuerySnapshot): ExperienceItem[] | null {
+  if (snap.empty) return null;
+  return snap.docs
+    .map((docSnap) => {
+      const d = docSnap.data();
+      return {
+        id: docSnap.id,
+        role: String(d.role || ''),
+        company: String(d.company || ''),
+        period: String(d.period || ''),
+        location: String(d.location || ''),
+        highlights: Array.isArray(d.highlights)
+          ? d.highlights.map(String)
+          : [],
+        techUsed: Array.isArray(d.techUsed) ? d.techUsed.map(String) : [],
+        order: typeof d.order === 'number' ? d.order : 0,
+      };
+    })
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+}
+
+export function usePortfolioData(
+  options: UsePortfolioDataOptions = {},
+): LivePortfolioState {
+  const { pauseLiveSnapshots = false } = options;
   const defaultSkillEdu = useMemo(() => buildDefaultSkillEducation(), []);
 
   const [liveProfile, setLiveProfile] = useState<Omit<ProfileSettings, 'education'> | null>(null);
@@ -58,49 +230,61 @@ export function usePortfolioData(): LivePortfolioState {
     world: false,
   });
 
+  const isFetchingRef = useRef(false);
+
+  const refreshFromFirestore = useCallback(async () => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
+    try {
+      const [
+        profileSnap,
+        worldSnap,
+        skillsSnap,
+        projectsSnap,
+        certsSnap,
+        expSnap,
+      ] = await Promise.all([
+        getDoc(doc(db, 'profile_settings', 'main')),
+        getDoc(doc(db, 'world_config', 'main')),
+        getDocs(query(collection(db, 'skills_education'), limit(120))),
+        getDocs(query(collection(db, 'projects'), limit(100))),
+        getDocs(query(collection(db, 'certifications'), limit(100))),
+        getDocs(query(collection(db, 'experience'), limit(100))),
+      ]);
+
+      setLiveProfile(parseProfileSnap(profileSnap));
+      setLiveWorldConfig(parseWorldSnap(worldSnap));
+      setLiveSkillsEdu(parseSkillsEduSnap(skillsSnap));
+      setLiveProjects(parseProjectsSnap(projectsSnap));
+      setLiveCerts(parseCertsSnap(certsSnap));
+      setLiveExperience(parseExpSnap(expSnap));
+      setLoadedFlags({
+        profile: true,
+        skills: true,
+        projects: true,
+        certs: true,
+        exp: true,
+        world: true,
+      });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.GET, 'portfolio_refresh');
+    } finally {
+      isFetchingRef.current = false;
+    }
+  }, []);
+
   useEffect(() => {
+    if (pauseLiveSnapshots) {
+      // On /admin: load once from Firestore and pause live onSnapshot pushes so
+      // active form typing is never overwritten mid-edit. Subsequent syncs run after Save/Delete.
+      void refreshFromFirestore();
+      return;
+    }
+
     const unsubProfile = onSnapshot(
       doc(db, 'profile_settings', 'main'),
       (snap) => {
-        if (snap.exists()) {
-          const d = snap.data();
-          setLiveProfile({
-            name: String(d.name || PROFILE.name),
-            role: String(d.role || PROFILE.role),
-            headline: String(d.headline || PROFILE.headline),
-            summary: String(d.summary || PROFILE.summary),
-            availabilityStatus: String(
-              d.availabilityStatus || PROFILE.availabilityStatus,
-            ),
-            statusBadgeMode:
-              d.statusBadgeMode === 'open_to_work' || d.statusBadgeMode === 'hidden'
-                ? d.statusBadgeMode
-                : d.statusBadgeMode === 'company'
-                  ? 'company'
-                  : (PROFILE.statusBadgeMode ?? 'company'),
-            statusBadgeLabel:
-              typeof d.statusBadgeLabel === 'string'
-                ? d.statusBadgeLabel
-                : (PROFILE.statusBadgeLabel ?? 'Currently at'),
-            companyLogoUrl:
-              typeof d.companyLogoUrl === 'string' ? d.companyLogoUrl : '',
-            openToWorkBadgeUrl:
-              typeof d.openToWorkBadgeUrl === 'string'
-                ? d.openToWorkBadgeUrl
-                : '',
-            email: String(d.email || PROFILE.email),
-            phone: String(d.phone || PROFILE.phone),
-            location: String(d.location || PROFILE.location),
-            githubHandle: String(d.githubHandle || PROFILE.githubHandle),
-            githubUrl: String(d.githubUrl || PROFILE.githubUrl),
-            linkedinUrl: String(d.linkedinUrl || PROFILE.linkedinUrl),
-            resumePdfPath: String(d.resumePdfPath || PROFILE.resumePdfPath),
-            avatarGlbUrl: d.avatarGlbUrl ? String(d.avatarGlbUrl) : null,
-            githubBio: String(d.githubBio || PROFILE.githubBio),
-          });
-        } else {
-          setLiveProfile(null);
-        }
+        setLiveProfile(parseProfileSnap(snap));
         setLoadedFlags((f) => ({ ...f, profile: true }));
       },
       (err) => {
@@ -111,26 +295,7 @@ export function usePortfolioData(): LivePortfolioState {
     const unsubWorld = onSnapshot(
       doc(db, 'world_config', 'main'),
       (snap) => {
-        if (snap.exists()) {
-          const d = snap.data();
-          setLiveWorldConfig({
-            accentColor: String(d.accentColor || DEFAULT_WORLD_CONFIG.accentColor),
-            sunlightIntensity:
-              typeof d.sunlightIntensity === 'number'
-                ? d.sunlightIntensity
-                : DEFAULT_WORLD_CONFIG.sunlightIntensity,
-            enableThemePark:
-              typeof d.enableThemePark === 'boolean'
-                ? d.enableThemePark
-                : DEFAULT_WORLD_CONFIG.enableThemePark,
-            welcomeMessage: String(
-              d.welcomeMessage || DEFAULT_WORLD_CONFIG.welcomeMessage,
-            ),
-            seeded: Boolean(d.seeded),
-          });
-        } else {
-          setLiveWorldConfig(null);
-        }
+        setLiveWorldConfig(parseWorldSnap(snap));
         setLoadedFlags((f) => ({ ...f, world: true }));
       },
       (err) => {
@@ -141,35 +306,7 @@ export function usePortfolioData(): LivePortfolioState {
     const unsubSkills = onSnapshot(
       query(collection(db, 'skills_education'), limit(120)),
       (snap) => {
-        if (!snap.empty) {
-          const rows: (SkillEntry | EducationEntry)[] = snap.docs.map((docSnap) => {
-            const d = docSnap.data();
-            if (d.entryType === 'education') {
-              return {
-                id: docSnap.id,
-                entryType: 'education',
-                degree: String(d.degree || ''),
-                institution: String(d.institution || ''),
-                period: String(d.period || ''),
-                cgpa: String(d.cgpa || ''),
-                details: String(d.details || ''),
-                order: typeof d.order === 'number' ? d.order : 0,
-              };
-            }
-            return {
-              id: docSnap.id,
-              entryType: 'skill',
-              name: String(d.name || ''),
-              category: String(d.category || 'General'),
-              proficiency: typeof d.proficiency === 'number' ? d.proficiency : 85,
-              icon: String(d.icon || 'brain'),
-              order: typeof d.order === 'number' ? d.order : 0,
-            };
-          });
-          setLiveSkillsEdu(rows);
-        } else {
-          setLiveSkillsEdu(null);
-        }
+        setLiveSkillsEdu(parseSkillsEduSnap(snap));
         setLoadedFlags((f) => ({ ...f, skills: true }));
       },
       (err) => {
@@ -180,39 +317,7 @@ export function usePortfolioData(): LivePortfolioState {
     const unsubProjects = onSnapshot(
       query(collection(db, 'projects'), limit(100)),
       (snap) => {
-        if (!snap.empty) {
-          const rows: ProjectItem[] = snap.docs
-            .map((docSnap) => {
-              const d = docSnap.data();
-              return {
-                id: docSnap.id,
-                title: String(d.title || ''),
-                subtitle: String(d.subtitle || ''),
-                category: String(d.category || 'Agentic AI & RAG'),
-                description: String(d.description || ''),
-                highlights: Array.isArray(d.highlights)
-                  ? d.highlights.map(String)
-                  : [],
-                techStack: Array.isArray(d.techStack)
-                  ? d.techStack.map(String)
-                  : [],
-                githubUrl: String(d.githubUrl || ''),
-                liveDemoUrl: d.liveDemoUrl ? String(d.liveDemoUrl) : undefined,
-                thumbnailUrl: d.thumbnailUrl ? String(d.thumbnailUrl) : undefined,
-                demoDisplayMode:
-                  d.demoDisplayMode === 'iframe' ? ('iframe' as const) : ('card' as const),
-                featured: Boolean(d.featured),
-                source: String(d.source || 'Portfolio Project'),
-                accentColor: String(d.accentColor || '#0D9488'),
-                updatedLabel: String(d.updatedLabel || 'Updated'),
-                order: typeof d.order === 'number' ? d.order : 0,
-              };
-            })
-            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-          setLiveProjects(rows);
-        } else {
-          setLiveProjects(null);
-        }
+        setLiveProjects(parseProjectsSnap(snap));
         setLoadedFlags((f) => ({ ...f, projects: true }));
       },
       (err) => {
@@ -223,28 +328,7 @@ export function usePortfolioData(): LivePortfolioState {
     const unsubCerts = onSnapshot(
       query(collection(db, 'certifications'), limit(100)),
       (snap) => {
-        if (!snap.empty) {
-          const rows: CertificationItem[] = snap.docs
-            .map((docSnap) => {
-              const d = docSnap.data();
-              return {
-                id: docSnap.id,
-                title: String(d.title || ''),
-                issuer: String(d.issuer || ''),
-                date: String(d.date || ''),
-                credentialScope: String(d.credentialScope || ''),
-                credentialUrl: d.credentialUrl ? String(d.credentialUrl) : undefined,
-                accentColor: String(d.accentColor || '#0D9488'),
-                serialCode: String(d.serialCode || ''),
-                imageUrl: d.imageUrl ? String(d.imageUrl) : undefined,
-                order: typeof d.order === 'number' ? d.order : 0,
-              };
-            })
-            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-          setLiveCerts(rows);
-        } else {
-          setLiveCerts(null);
-        }
+        setLiveCerts(parseCertsSnap(snap));
         setLoadedFlags((f) => ({ ...f, certs: true }));
       },
       (err) => {
@@ -255,28 +339,7 @@ export function usePortfolioData(): LivePortfolioState {
     const unsubExp = onSnapshot(
       query(collection(db, 'experience'), limit(100)),
       (snap) => {
-        if (!snap.empty) {
-          const rows: ExperienceItem[] = snap.docs
-            .map((docSnap) => {
-              const d = docSnap.data();
-              return {
-                id: docSnap.id,
-                role: String(d.role || ''),
-                company: String(d.company || ''),
-                period: String(d.period || ''),
-                location: String(d.location || ''),
-                highlights: Array.isArray(d.highlights)
-                  ? d.highlights.map(String)
-                  : [],
-                techUsed: Array.isArray(d.techUsed) ? d.techUsed.map(String) : [],
-                order: typeof d.order === 'number' ? d.order : 0,
-              };
-            })
-            .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-          setLiveExperience(rows);
-        } else {
-          setLiveExperience(null);
-        }
+        setLiveExperience(parseExpSnap(snap));
         setLoadedFlags((f) => ({ ...f, exp: true }));
       },
       (err) => {
@@ -292,7 +355,7 @@ export function usePortfolioData(): LivePortfolioState {
       unsubCerts();
       unsubExp();
     };
-  }, []);
+  }, [pauseLiveSnapshots, refreshFromFirestore]);
 
   const skills = useMemo<SkillEntry[]>(() => {
     if (!liveSkillsEdu) return defaultSkillEdu.skills;
@@ -375,5 +438,6 @@ export function usePortfolioData(): LivePortfolioState {
     worldConfig,
     loading,
     isLiveSynced,
+    refreshFromFirestore,
   };
 }

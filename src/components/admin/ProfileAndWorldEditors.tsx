@@ -5,6 +5,7 @@ import {
   Building2,
   DatabaseBackup,
   EyeOff,
+  Loader2,
   RotateCcw,
   Save,
   Sparkles,
@@ -31,11 +32,14 @@ type ToastFn = (
 
 interface ProfileEditorProps {
   profile: ProfileSettings;
+  onSynced: () => Promise<void>;
   onToast: ToastFn;
 }
 
-export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
-  const [form, setForm] = useState<Omit<ProfileSettings, 'education'>>(() => ({
+function toProfileFormState(
+  profile: ProfileSettings,
+): Omit<ProfileSettings, 'education'> {
+  return {
     name: profile.name,
     role: profile.role,
     headline: profile.headline,
@@ -54,42 +58,43 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
     resumePdfPath: profile.resumePdfPath,
     avatarGlbUrl: profile.avatarGlbUrl ?? '',
     githubBio: profile.githubBio,
-  }));
+  };
+}
+
+export function ProfileEditor({
+  profile,
+  onSynced,
+  onToast,
+}: ProfileEditorProps) {
+  const [form, setForm] = useState<Omit<ProfileSettings, 'education'>>(() =>
+    toProfileFormState(profile),
+  );
+  const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  // Sync incoming Firestore snapshot ONLY when user does not have unsaved local edits
   useEffect(() => {
-    setForm({
-      name: profile.name,
-      role: profile.role,
-      headline: profile.headline,
-      summary: profile.summary,
-      availabilityStatus: profile.availabilityStatus,
-      statusBadgeMode: profile.statusBadgeMode ?? 'company',
-      statusBadgeLabel: profile.statusBadgeLabel ?? 'Currently at',
-      companyLogoUrl: profile.companyLogoUrl ?? '',
-      openToWorkBadgeUrl: profile.openToWorkBadgeUrl ?? '',
-      email: profile.email,
-      phone: profile.phone,
-      location: profile.location,
-      githubHandle: profile.githubHandle,
-      githubUrl: profile.githubUrl,
-      linkedinUrl: profile.linkedinUrl,
-      resumePdfPath: profile.resumePdfPath,
-      avatarGlbUrl: profile.avatarGlbUrl ?? '',
-      githubBio: profile.githubBio,
-    });
-  }, [profile]);
+    if (isDirty || saving) return;
+    setForm(toProfileFormState(profile));
+  }, [profile, isDirty, saving]);
+
+  const updateForm = (patch: Partial<Omit<ProfileSettings, 'education'>>) => {
+    setIsDirty(true);
+    setForm((prev) => ({ ...prev, ...patch }));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
       await saveProfileSettings(form);
+      setIsDirty(false);
       onToast(
         'success',
         'Profile & 3D Avatar saved',
         'Live portfolio identity and avatar updated.',
       );
+      await onSynced();
     } catch (err) {
       onToast(
         'error',
@@ -112,14 +117,25 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
             Controls your top HUD badge, 3D Spawn Plaza signage, Contact Hub, Resume PDF, and custom `.glb` avatar.
           </p>
         </div>
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
-        >
-          <Save className="w-4 h-4" aria-hidden="true" />
-          <span>{saving ? 'Saving...' : 'Save Profile'}</span>
-        </button>
+        <div className="flex items-center gap-2.5">
+          {isDirty && !saving && (
+            <span className="text-xs font-mono text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
+              Unsaved edits
+            </span>
+          )}
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
+          >
+            {saving ? (
+              <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Save className="w-4 h-4" aria-hidden="true" />
+            )}
+            <span>{saving ? 'Saving...' : 'Save Profile'}</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -138,7 +154,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
                 type="text"
                 required
                 value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                onChange={(e) => updateForm({ name: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
               />
             </div>
@@ -150,7 +166,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
                 type="text"
                 required
                 value={form.role}
-                onChange={(e) => setForm({ ...form, role: e.target.value })}
+                onChange={(e) => updateForm({ role: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
               />
             </div>
@@ -163,7 +179,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
             <input
               type="text"
               value={form.headline}
-              onChange={(e) => setForm({ ...form, headline: e.target.value })}
+              onChange={(e) => updateForm({ headline: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
             />
           </div>
@@ -175,9 +191,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
             <input
               type="text"
               value={form.availabilityStatus}
-              onChange={(e) =>
-                setForm({ ...form, availabilityStatus: e.target.value })
-              }
+              onChange={(e) => updateForm({ availabilityStatus: e.target.value })}
               placeholder="e.g. Open to AI Engineering Roles"
               className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
             />
@@ -190,7 +204,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
             <textarea
               rows={5}
               value={form.summary}
-              onChange={(e) => setForm({ ...form, summary: e.target.value })}
+              onChange={(e) => updateForm({ summary: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-800 leading-relaxed"
             />
           </div>
@@ -202,7 +216,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
             <input
               type="text"
               value={form.githubBio}
-              onChange={(e) => setForm({ ...form, githubBio: e.target.value })}
+              onChange={(e) => updateForm({ githubBio: e.target.value })}
               className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
             />
           </div>
@@ -222,7 +236,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
                   type="email"
                   required
                   value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
+                  onChange={(e) => updateForm({ email: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
                 />
               </div>
@@ -233,7 +247,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
                 <input
                   type="text"
                   value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  onChange={(e) => updateForm({ phone: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
                 />
               </div>
@@ -247,7 +261,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
                 <input
                   type="text"
                   value={form.location}
-                  onChange={(e) => setForm({ ...form, location: e.target.value })}
+                  onChange={(e) => updateForm({ location: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
                 />
               </div>
@@ -258,9 +272,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
                 <input
                   type="text"
                   value={form.githubHandle}
-                  onChange={(e) =>
-                    setForm({ ...form, githubHandle: e.target.value })
-                  }
+                  onChange={(e) => updateForm({ githubHandle: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm font-mono text-slate-900"
                 />
               </div>
@@ -273,7 +285,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
               <input
                 type="url"
                 value={form.githubUrl}
-                onChange={(e) => setForm({ ...form, githubUrl: e.target.value })}
+                onChange={(e) => updateForm({ githubUrl: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono text-slate-800"
               />
             </div>
@@ -285,7 +297,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
               <input
                 type="url"
                 value={form.linkedinUrl}
-                onChange={(e) => setForm({ ...form, linkedinUrl: e.target.value })}
+                onChange={(e) => updateForm({ linkedinUrl: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl border border-stone-200 text-xs font-mono text-slate-800"
               />
             </div>
@@ -298,7 +310,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
               accept=".pdf,application/pdf"
               hint="Upload a PDF resume or keep /assets/aistudio/Allah_Bukhsh_84dba20c.pdf"
               value={form.resumePdfPath}
-              onChange={(url) => setForm({ ...form, resumePdfPath: url })}
+              onChange={(url) => updateForm({ resumePdfPath: url })}
               onToast={onToast}
               previewKind="file"
             />
@@ -309,7 +321,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
               accept=".glb,.gltf,model/gltf-binary,model/gltf+json"
               hint="Optional Ready Player Me / Meshy .glb URL. Leave empty to use built-in stylized avatar."
               value={form.avatarGlbUrl ?? ''}
-              onChange={(url) => setForm({ ...form, avatarGlbUrl: url })}
+              onChange={(url) => updateForm({ avatarGlbUrl: url })}
               onToast={onToast}
               previewKind="file"
             />
@@ -370,7 +382,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
                   name="statusBadgeMode"
                   value={opt.id}
                   checked={checked}
-                  onChange={() => setForm({ ...form, statusBadgeMode: opt.id })}
+                  onChange={() => updateForm({ statusBadgeMode: opt.id })}
                   className="mt-1 accent-teal-600 cursor-pointer shrink-0"
                 />
                 <div className="min-w-0">
@@ -395,9 +407,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
             type="text"
             maxLength={60}
             value={form.statusBadgeLabel ?? ''}
-            onChange={(e) =>
-              setForm({ ...form, statusBadgeLabel: e.target.value })
-            }
+            onChange={(e) => updateForm({ statusBadgeLabel: e.target.value })}
             placeholder='e.g. "Currently at" or "Status"'
             className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
           />
@@ -410,7 +420,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
             accept="image/png,image/jpeg,image/webp"
             hint="Upload PNG/JPG/WebP logo (e.g., Arcana Info) or paste HTTPS URL"
             value={form.companyLogoUrl ?? ''}
-            onChange={(url) => setForm({ ...form, companyLogoUrl: url })}
+            onChange={(url) => updateForm({ companyLogoUrl: url })}
             onToast={onToast}
             previewKind="image"
           />
@@ -421,7 +431,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
             accept="image/png,image/jpeg,image/webp"
             hint="Upload PNG/JPG/WebP Open to Work graphic or paste HTTPS URL"
             value={form.openToWorkBadgeUrl ?? ''}
-            onChange={(url) => setForm({ ...form, openToWorkBadgeUrl: url })}
+            onChange={(url) => updateForm({ openToWorkBadgeUrl: url })}
             onToast={onToast}
             previewKind="image"
           />
@@ -433,6 +443,7 @@ export function ProfileEditor({ profile, onToast }: ProfileEditorProps) {
 
 interface WorldSettingsEditorProps {
   worldConfig: WorldConfig;
+  onSynced: () => Promise<void>;
   onToast: ToastFn;
 }
 
@@ -446,26 +457,36 @@ const ACCENT_PRESETS = [
 
 export function WorldSettingsEditor({
   worldConfig,
+  onSynced,
   onToast,
 }: WorldSettingsEditorProps) {
   const [form, setForm] = useState<WorldConfig>(worldConfig);
+  const [isDirty, setIsDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [reseeding, setReseeding] = useState(false);
 
   useEffect(() => {
+    if (isDirty || saving || reseeding) return;
     setForm(worldConfig);
-  }, [worldConfig]);
+  }, [worldConfig, isDirty, saving, reseeding]);
+
+  const updateForm = (patch: Partial<WorldConfig>) => {
+    setIsDirty(true);
+    setForm((prev) => ({ ...prev, ...patch }));
+  };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
       await saveWorldConfig(form);
+      setIsDirty(false);
       onToast(
         'success',
         '3D World settings updated',
         'Theme, lighting, and Park Mode toggle synced live.',
       );
+      await onSynced();
     } catch (err) {
       onToast(
         'error',
@@ -481,6 +502,8 @@ export function WorldSettingsEditor({
     setReseeding(true);
     try {
       await seedDefaultPortfolioIfEmpty(true);
+      setIsDirty(false);
+      await onSynced();
       onToast(
         'success',
         'Portfolio defaults restored',
@@ -509,14 +532,25 @@ export function WorldSettingsEditor({
               Adjust lighting, primary accent styling, welcome hint text, and Theme Park Mode availability.
             </p>
           </div>
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
-          >
-            <Save className="w-4 h-4" aria-hidden="true" />
-            <span>{saving ? 'Saving...' : 'Save World Settings'}</span>
-          </button>
+          <div className="flex items-center gap-2.5">
+            {isDirty && !saving && (
+              <span className="text-xs font-mono text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
+                Unsaved edits
+              </span>
+            )}
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white text-sm font-semibold cursor-pointer whitespace-nowrap"
+            >
+              {saving ? (
+                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Save className="w-4 h-4" aria-hidden="true" />
+              )}
+              <span>{saving ? 'Saving...' : 'Save World Settings'}</span>
+            </button>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -530,7 +564,7 @@ export function WorldSettingsEditor({
                   <button
                     key={p.color}
                     type="button"
-                    onClick={() => setForm({ ...form, accentColor: p.color })}
+                    onClick={() => updateForm({ accentColor: p.color })}
                     className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer ${
                       form.accentColor.toLowerCase() === p.color.toLowerCase()
                         ? 'border-slate-900 bg-stone-100 text-slate-900'
@@ -549,18 +583,14 @@ export function WorldSettingsEditor({
                 <input
                   type="color"
                   value={form.accentColor}
-                  onChange={(e) =>
-                    setForm({ ...form, accentColor: e.target.value })
-                  }
+                  onChange={(e) => updateForm({ accentColor: e.target.value })}
                   className="w-10 h-9 rounded-lg border border-stone-200 cursor-pointer"
                 />
                 <input
                   type="text"
                   pattern="^#[0-9A-Fa-f]{6}$"
                   value={form.accentColor}
-                  onChange={(e) =>
-                    setForm({ ...form, accentColor: e.target.value })
-                  }
+                  onChange={(e) => updateForm({ accentColor: e.target.value })}
                   className="w-32 px-3 py-1.5 rounded-xl border border-stone-200 text-xs font-mono text-slate-800"
                 />
               </div>
@@ -583,8 +613,7 @@ export function WorldSettingsEditor({
                 step={0.05}
                 value={form.sunlightIntensity}
                 onChange={(e) =>
-                  setForm({
-                    ...form,
+                  updateForm({
                     sunlightIntensity: parseFloat(e.target.value),
                   })
                 }
@@ -608,7 +637,7 @@ export function WorldSettingsEditor({
                 type="checkbox"
                 checked={form.enableThemePark}
                 onChange={(e) =>
-                  setForm({ ...form, enableThemePark: e.target.checked })
+                  updateForm({ enableThemePark: e.target.checked })
                 }
                 className="w-5 h-5 accent-teal-600 cursor-pointer shrink-0"
               />
@@ -622,9 +651,7 @@ export function WorldSettingsEditor({
                 type="text"
                 maxLength={300}
                 value={form.welcomeMessage}
-                onChange={(e) =>
-                  setForm({ ...form, welcomeMessage: e.target.value })
-                }
+                onChange={(e) => updateForm({ welcomeMessage: e.target.value })}
                 className="w-full px-3 py-2 rounded-xl border border-stone-200 text-sm text-slate-900"
               />
             </div>
@@ -651,9 +678,13 @@ export function WorldSettingsEditor({
           type="button"
           disabled={reseeding}
           onClick={() => void handleReseed()}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-xs font-semibold text-slate-700 cursor-pointer whitespace-nowrap"
+          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 disabled:opacity-60 text-xs font-semibold text-slate-700 cursor-pointer whitespace-nowrap"
         >
-          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          {reseeding ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+          ) : (
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          )}
           <span>{reseeding ? 'Restoring...' : 'Re-seed Defaults'}</span>
         </button>
       </div>

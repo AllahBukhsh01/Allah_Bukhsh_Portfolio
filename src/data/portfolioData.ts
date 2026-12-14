@@ -180,13 +180,13 @@ export const LANDMARKS: LandmarkConfig[] = [
   {
     id: 'certifications',
     label: 'Certs',
-    position: [13.5, 0, -8.2],
+    position: [15.4, 0, -9.9],
     subtitle: 'Hall of Fame Pavilion',
   },
   {
     id: 'experience',
     label: 'Experience',
-    position: [10.5, 0, 8.5],
+    position: [10.6, 0, 0],
     subtitle: 'Career Bridge',
   },
   {
@@ -198,7 +198,7 @@ export const LANDMARKS: LandmarkConfig[] = [
   {
     id: 'contact',
     label: 'Contact',
-    position: [17.0, 0, 13.5],
+    position: [11.4, 0, 8.0],
     subtitle: 'Overlook Mailbox',
   },
 ];

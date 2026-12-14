@@ -49,20 +49,22 @@ const WALKABLE_ZONES: [number, number, number, number][] = [
   [-6.8, 6.8, -20.5, -9.8],
   // Promenade: Spawn -> Projects
   [-1.8, 1.8, -10.8, -4.8],
-  // Hall of Fame Garden Island
-  [8.6, 18.4, -13.4, -3.6],
-  // Stepping stones: Spawn -> Certs
-  [4.6, 10.6, -7.8, -1.6],
+  // Hall of Fame Garden Island (Certifications Pavilion)
+  [10.7, 20.1, -14.9, -5.5],
+  // Connecting bridge: Spawn -> Certs
+  [4.4, 8.6, -7.0, -3.4],
+  [7.4, 11.4, -8.5, -5.0],
   // Stepping stones: Projects -> Certs
-  [6.0, 10.8, -13.8, -9.4],
-  // Career Bridge Island
-  [7.2, 13.8, 5.8, 11.2],
-  // Stepping stones: Spawn -> Career Bridge
-  [4.0, 9.0, 2.8, 7.5],
-  // Contact Overlook Island
-  [14.2, 20.8, 10.8, 17.2],
-  // Stepping stones: Career Bridge -> Contact
-  [12.0, 16.4, 9.2, 13.4],
+  [6.8, 11.2, -14.2, -11.0],
+  // Left-Front Contact Hub Island
+  [8.4, 14.4, 5.6, 10.4],
+  // Connecting bridge: Spawn -> Contact Hub
+  [4.2, 7.0, 2.8, 5.8],
+  [6.4, 9.2, 4.4, 7.0],
+  // Front-Center Experience Trail Island
+  [8.5, 13.5, -2.3, 2.3],
+  // Short front bridge: Spawn -> Experience Trail
+  [5.0, 8.8, -1.2, 1.2],
   // Mini-Game Arena Island (Southwest)
   [-14.0, -7.0, 6.0, 13.0],
   // Stepping stones: Spawn -> Mini-Game Arena
@@ -128,6 +130,7 @@ export function VoxelCharacter({
   const parkFrameElapsedRef = useRef(0);
   const prevCameraModeRef = useRef<CameraMode>(cameraModeRef.current);
   const wasSkyRideRef = useRef(false);
+  const wasPortraitRef = useRef(size.width / Math.max(1, size.height) < 0.8);
 
   // Trigger smooth camera angle/distance reset when Reset Camera button is pressed
   useEffect(() => {
@@ -207,7 +210,7 @@ export function VoxelCharacter({
     let vx = 0;
     let vz = 0;
     let isMoving = false;
-    let speed = 6.6;
+    const speed = 4.6;
 
     const hasManualInput =
       Math.abs(rawRight) > 0.05 || Math.abs(rawForward) > 0.05;
@@ -247,7 +250,6 @@ export function VoxelCharacter({
       if (dist > 0.3) {
         vx = dx / dist;
         vz = dz / dist;
-        speed = dist > 6 ? 10.2 : 6.8;
         isMoving = true;
       } else {
         onArrivedAtWalkTarget();
@@ -296,7 +298,7 @@ export function VoxelCharacter({
     if (targetMarkerRef.current) {
       targetMarkerRef.current.visible = Boolean(walkTarget);
       if (walkTarget) {
-        targetMarkerRef.current.position.set(walkTarget[0], 0.04, walkTarget[2]);
+        targetMarkerRef.current.position.set(walkTarget[0], 0.055, walkTarget[2]);
         const s = 1 + Math.sin(t * 6) * 0.14;
         targetMarkerRef.current.scale.set(s, s, 1);
       }
@@ -326,7 +328,7 @@ export function VoxelCharacter({
     let currentZone: ActivePortfolioZone = null;
     if (px >= -7.4 && px <= 7.4 && pz >= -21.2 && pz <= -9.5) {
       currentZone = 'projects';
-    } else if (px >= 8.2 && px <= 19.0 && pz >= -14.0 && pz <= -3.2) {
+    } else if (px >= 10.0 && px <= 20.8 && pz >= -15.6 && pz <= -4.8) {
       currentZone = 'certifications';
     }
     if (currentZone !== lastZoneRef.current) {
@@ -358,6 +360,13 @@ export function VoxelCharacter({
       prevCameraModeRef.current = cameraModeRef.current;
 
       const camMetrics = getResponsiveCameraMetrics(size.width, size.height);
+      const isPortrait = camMetrics.aspect < 0.8;
+      if (isPortrait !== wasPortraitRef.current) {
+        wasPortraitRef.current = isPortrait;
+        if (cameraModeRef.current === 'follow') {
+          resetAnimActiveRef.current = true;
+        }
+      }
       _overviewCamPos.set(...camMetrics.overviewCamPos);
       _parkCamPos.set(...camMetrics.parkCamPos);
 
@@ -541,7 +550,15 @@ export function VoxelCharacter({
         visible={false}
       >
         <ringGeometry args={[0.3, 0.45, 28]} />
-        <meshBasicMaterial color="#14B8A6" transparent opacity={0.85} />
+        <meshBasicMaterial
+          color="#14B8A6"
+          transparent
+          opacity={0.85}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
+        />
       </mesh>
     </>
   );

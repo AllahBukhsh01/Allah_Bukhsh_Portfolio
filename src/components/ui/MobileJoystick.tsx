@@ -8,7 +8,7 @@ export function MobileJoystick({ joystickVecRef }: MobileJoystickProps) {
   const baseRef = useRef<HTMLDivElement>(null);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const activePointerId = useRef<number | null>(null);
-  const maxRadius = 32;
+  const maxRadius = 24;
 
   const updateStick = (clientX: number, clientY: number) => {
     const base = baseRef.current;
@@ -34,7 +34,7 @@ export function MobileJoystick({ joystickVecRef }: MobileJoystickProps) {
   };
 
   return (
-    <div className="fixed bottom-20 left-5 z-40 md:hidden pointer-events-auto touch-none">
+    <div className="fixed bottom-16 left-4 z-40 md:hidden pointer-events-auto touch-none">
       <div
         ref={baseRef}
         onPointerDown={(e) => {
@@ -52,13 +52,13 @@ export function MobileJoystick({ joystickVecRef }: MobileJoystickProps) {
         }}
         onPointerCancel={resetStick}
         aria-label="Move character joystick"
-        className="w-24 h-24 rounded-full bg-white/75 border border-stone-300/80 shadow-lg flex items-center justify-center relative"
+        className="w-20 h-20 rounded-full bg-white/80 border border-stone-300/80 shadow-lg flex items-center justify-center relative"
       >
         <div
           style={{
             transform: `translate(${knob.x}px, ${knob.y}px)`,
           }}
-          className="w-10 h-10 rounded-full bg-teal-600/90 border-2 border-white shadow-md transition-transform duration-75"
+          className="w-8 h-8 rounded-full bg-teal-600/90 border-2 border-white shadow-md transition-transform duration-75"
         />
       </div>
     </div>

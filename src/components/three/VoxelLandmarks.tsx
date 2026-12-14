@@ -72,11 +72,11 @@ export const CERT_STAND_LAYOUT: {
   platePos: [number, number];
   rotY: number;
 }[] = [
-  { standPos: [10.4, 0, -6.4], platePos: [11.7, -6.8], rotY: Math.PI / 2.4 },
-  { standPos: [10.8, 0, -9.8], platePos: [11.9, -9.2], rotY: Math.PI / 4 },
-  { standPos: [13.5, 0, -11.4], platePos: [13.5, -9.9], rotY: 0 },
-  { standPos: [16.2, 0, -9.8], platePos: [15.1, -9.2], rotY: -Math.PI / 4 },
-  { standPos: [16.6, 0, -6.4], platePos: [15.3, -6.8], rotY: -Math.PI / 2.4 },
+  { standPos: [12.3, 0, -8.1], platePos: [13.6, -8.5], rotY: Math.PI / 2.4 },
+  { standPos: [12.7, 0, -11.5], platePos: [13.8, -10.9], rotY: Math.PI / 4 },
+  { standPos: [15.4, 0, -13.1], platePos: [15.4, -11.6], rotY: 0 },
+  { standPos: [18.1, 0, -11.5], platePos: [17.0, -10.9], rotY: -Math.PI / 4 },
+  { standPos: [18.5, 0, -8.1], platePos: [17.2, -8.5], rotY: -Math.PI / 2.4 },
 ];
 
 export function getOrderedArcadeProjects(projects: ProjectItem[]): ProjectItem[] {
@@ -135,13 +135,13 @@ export function buildPressurePlates(
     })),
     {
       id: 'plate-experience',
-      position: [10.5, 8.5],
+      position: [10.6, 0.0],
       radius: 1.1,
       kind: 'experience',
     },
     {
       id: 'plate-contact',
-      position: [17.0, 13.5],
+      position: [11.4, 8.0],
       radius: 1.1,
       kind: 'contact',
     },
@@ -213,7 +213,13 @@ function ZoneSignpost({
   onClick: () => void;
 }) {
   return (
-    <ProjectedHtml position={position} center distanceFactor={14} zIndexRange={[10, 0]}>
+    <ProjectedHtml
+      position={position}
+      center
+      distanceFactor={14}
+      zIndexRange={[10, 0]}
+      style={{ pointerEvents: 'auto', willChange: 'transform', backfaceVisibility: 'hidden' }}
+    >
       <button
         type="button"
         onClick={(e) => {
@@ -249,7 +255,13 @@ function ZonePageSwitcher({
   if (totalPages <= 1) return null;
 
   return (
-    <ProjectedHtml position={position} center distanceFactor={10} zIndexRange={[12, 0]}>
+    <ProjectedHtml
+      position={position}
+      center
+      distanceFactor={10}
+      zIndexRange={[10, 0]}
+      style={{ pointerEvents: 'auto', willChange: 'transform', backfaceVisibility: 'hidden' }}
+    >
       <div
         onClick={(e) => e.stopPropagation()}
         className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-xl bg-white/95 border border-teal-500/45 shadow-md"
@@ -302,7 +314,7 @@ function GlowingInteractivePad({
 
     if (padRef.current) {
       const targetScale = hovered ? 1.12 : 1;
-      const targetY = hovered ? 0.08 : 0.03;
+      const targetY = hovered ? 0.09 : 0.05;
       const nextS = THREE.MathUtils.damp(padRef.current.scale.x, targetScale, 9, dt);
       padRef.current.scale.setScalar(nextS);
       padRef.current.position.y = THREE.MathUtils.damp(
@@ -330,7 +342,7 @@ function GlowingInteractivePad({
   return (
     <group
       ref={padRef}
-      position={[position[0], 0.03, position[1]]}
+      position={[position[0], 0.05, position[1]]}
       onClick={(e: ThreeEvent<MouseEvent>) => {
         e.stopPropagation();
         onClick();
@@ -365,11 +377,19 @@ function GlowingInteractivePad({
       {/* Pulsing Circular Neon-Teal Halo */}
       <mesh
         ref={pulseRingRef}
-        position={[0, 0.065, 0]}
+        position={[0, 0.05, 0]}
         rotation={[-Math.PI / 2, 0, 0]}
       >
         <ringGeometry args={[0.76, 0.92, 32]} />
-        <meshBasicMaterial color="#14B8A6" transparent opacity={0.6} />
+        <meshBasicMaterial
+          color="#14B8A6"
+          transparent
+          opacity={0.6}
+          depthWrite={false}
+          polygonOffset
+          polygonOffsetFactor={-1}
+          polygonOffsetUnits={-1}
+        />
       </mesh>
 
       {/* Bobbing Smooth Indicator Gem */}
@@ -389,8 +409,8 @@ function GlowingInteractivePad({
           position={[0, 1.05, 0]}
           center
           distanceFactor={14}
-          zIndexRange={[1, 10]}
-          style={{ pointerEvents: 'none' }}
+          zIndexRange={[10, 0]}
+          style={{ pointerEvents: 'none', willChange: 'transform', backfaceVisibility: 'hidden' }}
         >
           <div className="max-w-[180px] truncate px-2.5 py-1 rounded-full bg-slate-900/90 text-white text-[10px] font-medium shadow whitespace-nowrap">
             {hintLabel}
@@ -442,7 +462,7 @@ function SpawnPlazaStatusPlaque({
       center
       distanceFactor={11}
       zIndexRange={[10, 0]}
-      style={{ pointerEvents: 'none' }}
+      style={{ pointerEvents: 'auto', willChange: 'transform', backfaceVisibility: 'hidden' }}
     >
       <div className="inline-flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-white/95 shadow-md border border-slate-200/80">
         {activeUrl && !imgFailed ? (
@@ -572,12 +592,12 @@ function SpawnPlazaSignage({
         <meshStandardMaterial color="#EFE6D5" roughness={0.68} />
       </RoundedBox>
 
-      {/* Solid Deep Slate-Navy Architectural Backing Wall (Blocks Background Clutter) */}
+      {/* Solid Deep Slate-Navy Architectural Backing Plaque (+0.04 Z forward from rear wall frame) */}
       <RoundedBox
         args={[7.58, 1.88, 0.28]}
         radius={0.11}
         smoothness={4}
-        position={[0, 1.6, -0.18]}
+        position={[0, 1.6, -0.14]}
         castShadow
         receiveShadow
       >
@@ -614,7 +634,7 @@ function SpawnPlazaSignage({
           key={`name-inst-${safeName}`}
           ref={nameMeshRef}
           args={[nameGeo, undefined, nameLayout.blocks.length]}
-          position={[0, 1.5 + (1 - nameScale) * 0.16, 0.12]}
+          position={[0, 1.5 + (1 - nameScale) * 0.16, 0.14]}
           scale={[nameScale, nameScale, 1]}
           castShadow
         >
@@ -633,7 +653,7 @@ function SpawnPlazaSignage({
           key={`role-inst-${safeRole}`}
           ref={roleMeshRef}
           args={[roleGeo, undefined, roleLayout.blocks.length]}
-          position={[0, 0.85 + (1 - roleScale) * 0.12, 0.16]}
+          position={[0, 0.85 + (1 - roleScale) * 0.12, 0.18]}
           scale={[roleScale, roleScale, 1]}
           castShadow
         >
@@ -866,9 +886,15 @@ function ProjectKioskStand({
             roughness={0.54}
           />
         </RoundedBox>
-        <mesh position={[0, 1.56, 0.12]}>
+        <mesh position={[0, 1.56, 0.125]}>
           <planeGeometry args={[1.82, 1.24]} />
-          <meshBasicMaterial map={displayTex} toneMapped={false} />
+          <meshBasicMaterial
+            map={displayTex}
+            toneMapped={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
+          />
         </mesh>
         <RoundedBox
           args={[2.12, 0.18, 0.72]}
@@ -969,9 +995,15 @@ function CertStand({
         >
           <meshStandardMaterial color="#FBF7EE" roughness={0.56} />
         </RoundedBox>
-        <mesh position={[0, 1.38, 0.09]}>
+        <mesh position={[0, 1.38, 0.095]}>
           <planeGeometry args={[1.52, 1.08]} />
-          <meshBasicMaterial map={displayTex} toneMapped={false} />
+          <meshBasicMaterial
+            map={displayTex}
+            toneMapped={false}
+            polygonOffset
+            polygonOffsetFactor={-1}
+            polygonOffsetUnits={-1}
+          />
         </mesh>
       </group>
 
@@ -1172,12 +1204,12 @@ export function VoxelLandmarks({
 
       {/* 4. Hall of Fame Monument (Certifications, Max 5 per page) */}
       <ZoneSignpost
-        position={[13.5, 4.8, -12.6]}
+        position={[15.4, 4.8, -14.3]}
         label="🏆 Certifications Pavilion"
         subtitle={`${certifications.length} Verified Credentials`}
         onClick={() =>
           onWalkAndTrigger({
-            target: [13.5, 0, -8.2],
+            target: [15.4, 0, -9.9],
             kind: 'landmark',
             landmarkId: 'certifications',
           })
@@ -1185,14 +1217,14 @@ export function VoxelLandmarks({
       />
       {!miniGameActive && activeZone === 'certifications' && (
         <ZonePageSwitcher
-          position={[13.5, 0.08, -3.6]}
+          position={[15.4, 0.08, -5.5]}
           currentPage={safeCertPage}
           totalPages={totalCertPages}
           onPageChange={onCertPageChange}
           labelPrefix="certifications"
         />
       )}
-      <group position={[13.5, 0, -8.5]}>
+      <group position={[15.4, 0, -10.2]}>
         {[-1.4, 1.4].map((x) => (
           <mesh key={`arch-${x}`} position={[x, 1.7, -4.4]} castShadow receiveShadow>
             <cylinderGeometry args={[0.27, 0.3, 3.4, 16]} />
@@ -1243,26 +1275,26 @@ export function VoxelLandmarks({
         ))}
       </group>
 
-      {/* 5. Experience Trail & Contact Hub */}
+      {/* 5. Front-Center Experience Trail (Directly Between Contact Hub & Certifications Pavilion) */}
       <ZoneSignpost
-        position={[11.6, 3.9, 7.2]}
+        position={[12.3, 3.9, 0.0]}
         label="💼 Experience Trail"
         subtitle={expSubtitle}
         onClick={() =>
           onWalkAndTrigger({
-            target: [10.5, 0, 8.5],
+            target: [10.6, 0, 0.0],
             kind: 'experience',
             landmarkId: 'experience',
           })
         }
       />
       <group
-        position={[11.8, 0, 7.2]}
-        rotation={[0, -Math.PI / 4, 0]}
+        position={[12.3, 0, 0.0]}
+        rotation={[0, Math.PI / 2, 0]}
         onClick={(e) => {
           e.stopPropagation();
           onWalkAndTrigger({
-            target: [10.5, 0, 8.5],
+            target: [10.6, 0, 0.0],
             kind: 'experience',
             landmarkId: 'experience',
           });
@@ -1294,39 +1326,39 @@ export function VoxelLandmarks({
         </RoundedBox>
       </group>
       <GlowingInteractivePad
-        position={[10.5, 8.5]}
+        position={[10.6, 0.0]}
         color="#0EA5E9"
         isActive={activePlateId === 'plate-experience'}
         hintLabel="Click or Step: Experience"
         onClick={() =>
           onWalkAndTrigger({
-            target: [10.5, 0, 8.5],
+            target: [10.6, 0, 0.0],
             kind: 'experience',
             landmarkId: 'experience',
           })
         }
       />
 
-      {/* Contact Hub */}
+      {/* 6. Left-Front Contact Hub (Placed cleanly on left-front platform) */}
       <ZoneSignpost
-        position={[18.5, 3.0, 14.8]}
+        position={[12.5, 3.0, 7.1]}
         label="📬 Contact Hub"
         subtitle="Email · GitHub · Resume"
         onClick={() =>
           onWalkAndTrigger({
-            target: [17.0, 0, 13.5],
+            target: [11.4, 0, 8.0],
             kind: 'contact',
             landmarkId: 'contact',
           })
         }
       />
       <group
-        position={[18.6, 0, 14.8]}
+        position={[12.6, 0, 7.1]}
         rotation={[0, -Math.PI / 3, 0]}
         onClick={(e) => {
           e.stopPropagation();
           onWalkAndTrigger({
-            target: [17.0, 0, 13.5],
+            target: [11.4, 0, 8.0],
             kind: 'contact',
             landmarkId: 'contact',
           });
@@ -1366,13 +1398,13 @@ export function VoxelLandmarks({
         </RoundedBox>
       </group>
       <GlowingInteractivePad
-        position={[17.0, 13.5]}
+        position={[11.4, 8.0]}
         color="#F97316"
         isActive={activePlateId === 'plate-contact'}
         hintLabel="Click or Step: Contact Hub"
         onClick={() =>
           onWalkAndTrigger({
-            target: [17.0, 0, 13.5],
+            target: [11.4, 0, 8.0],
             kind: 'contact',
             landmarkId: 'contact',
           })

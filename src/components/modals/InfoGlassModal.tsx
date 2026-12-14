@@ -82,7 +82,7 @@ export function InfoGlassModal({
             className="w-[95vw] sm:w-full max-w-3xl max-h-[85vh] flex flex-col rounded-3xl bg-[#FCFBF7]/96 border border-stone-200 shadow-2xl overflow-hidden"
           >
             {/* Header */}
-            <div className="flex items-center justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200/80 bg-white/80">
+            <div className="flex items-center justify-between gap-3 p-4 md:p-5 border-b border-stone-200/80 bg-white/80">
               <div className="min-w-0">
                 <p className="text-xs font-mono text-teal-700 truncate">
                   {type === 'skills'
@@ -91,7 +91,7 @@ export function InfoGlassModal({
                       ? 'Career Bridge'
                       : 'Scenic Overlook Mailbox'}
                 </p>
-                <h3 className="text-lg sm:text-xl font-display font-bold text-slate-900 truncate">
+                <h3 className="text-lg md:text-xl font-display font-bold text-slate-900 truncate">
                   {type === 'skills'
                     ? 'Technical Stack & Education'
                     : type === 'experience'
@@ -104,17 +104,17 @@ export function InfoGlassModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close modal"
-                className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-stone-200 text-slate-600 hover:text-slate-900 hover:bg-stone-100 cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-stone-200 text-slate-600 hover:text-slate-900 hover:bg-stone-100 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             {/* Body */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-6">
+            <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-4">
               {type === 'skills' && (
                 <>
-                  <p className="text-sm text-slate-600 leading-relaxed">
+                  <p className="text-xs md:text-sm leading-relaxed text-slate-600">
                     {profile.summary}
                   </p>
 
@@ -122,17 +122,17 @@ export function InfoGlassModal({
                     {education.map((edu) => (
                       <div
                         key={edu.id}
-                        className="p-4 rounded-2xl bg-white border border-stone-200/90 flex flex-wrap items-center justify-between gap-3"
+                        className="p-3.5 rounded-xl bg-white border border-stone-200/90 flex flex-wrap items-center justify-between gap-2.5"
                       >
                         <div>
-                          <h4 className="text-base font-display font-bold text-slate-900">
+                          <h4 className="text-sm font-semibold text-slate-900">
                             {edu.degree}
                           </h4>
-                          <p className="text-sm text-slate-600">
+                          <p className="text-xs md:text-sm leading-relaxed text-slate-600">
                             {edu.institution}
                           </p>
                           {edu.details && (
-                            <p className="mt-1 text-xs text-slate-500">
+                            <p className="mt-0.5 text-xs text-slate-500">
                               {edu.details}
                             </p>
                           )}
@@ -147,20 +147,20 @@ export function InfoGlassModal({
                     ))}
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="columns-1 md:columns-2 gap-3.5 space-y-3.5">
                     {skillGroups.map((group) => (
                       <div
                         key={group.category}
-                        className="p-4 rounded-2xl bg-white border border-stone-200/90"
+                        className="break-inside-avoid h-fit p-3.5 rounded-xl bg-white border border-stone-200/90"
                       >
-                        <h4 className="text-xs font-mono font-semibold text-teal-700 mb-3">
+                        <h4 className="text-sm font-semibold text-teal-700 mb-2.5">
                           {group.category}
                         </h4>
                         <div className="flex flex-wrap gap-1.5">
                           {group.items.map((item) => (
                             <span
                               key={item}
-                              className="px-2.5 py-1 rounded-full text-xs font-medium bg-stone-100 text-slate-700 border border-stone-200/70"
+                              className="text-xs px-2.5 py-1 rounded-full font-medium bg-stone-100 text-slate-700 border border-stone-200/70"
                             >
                               {item}
                             </span>
@@ -173,18 +173,18 @@ export function InfoGlassModal({
               )}
 
               {type === 'experience' && (
-                <div className="space-y-5">
+                <div className="space-y-3.5">
                   {experience.map((exp) => (
                     <div
                       key={exp.id}
-                      className="p-5 sm:p-6 rounded-2xl bg-white border border-stone-200/90 shadow-sm"
+                      className="p-3.5 md:p-4 rounded-xl bg-white border border-stone-200/90 shadow-sm"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <h4 className="text-lg font-display font-bold text-slate-900">
+                          <h4 className="text-sm font-semibold text-slate-900">
                             {exp.role}
                           </h4>
-                          <p className="text-sm font-medium text-teal-700">
+                          <p className="text-xs md:text-sm font-medium text-teal-700">
                             {exp.company} · {exp.location}
                           </p>
                         </div>
@@ -192,11 +192,11 @@ export function InfoGlassModal({
                           {exp.period}
                         </span>
                       </div>
-                      <ul className="mt-4 space-y-2">
+                      <ul className="mt-2.5 space-y-1.5">
                         {exp.highlights.map((h, i) => (
                           <li
                             key={i}
-                            className="text-sm text-slate-600 leading-relaxed flex gap-2"
+                            className="text-xs md:text-sm leading-relaxed text-slate-600 flex gap-2"
                           >
                             <span className="text-teal-600 shrink-0">›</span>
                             <span>{h}</span>
@@ -204,11 +204,11 @@ export function InfoGlassModal({
                         ))}
                       </ul>
                       {exp.techUsed && exp.techUsed.length > 0 && (
-                        <div className="mt-4 pt-3 border-t border-stone-200/70 flex flex-wrap gap-1.5">
+                        <div className="mt-3 pt-2.5 border-t border-stone-200/70 flex flex-wrap gap-1.5">
                           {exp.techUsed.map((tech) => (
                             <span
                               key={tech}
-                              className="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-stone-100 text-slate-700 border border-stone-200/70"
+                              className="text-xs px-2.5 py-1 rounded-full font-medium bg-stone-100 text-slate-700 border border-stone-200/70"
                             >
                               {tech}
                             </span>
@@ -221,20 +221,20 @@ export function InfoGlassModal({
               )}
 
               {type === 'contact' && (
-                <div className="space-y-5">
+                <div className="space-y-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm text-slate-600 leading-relaxed">
+                    <p className="text-xs md:text-sm leading-relaxed text-slate-600">
                       {profile.headline}
                     </p>
                     {profile.availabilityStatus && (
-                      <span className="text-xs font-mono font-semibold text-teal-700">
+                      <span className="text-xs font-semibold text-teal-700">
                         {profile.availabilityStatus}
                       </span>
                     )}
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="p-4 rounded-2xl bg-white border border-stone-200 flex items-center justify-between gap-3">
+                  <div className="columns-1 md:columns-2 gap-3.5 space-y-3.5">
+                    <div className="break-inside-avoid h-fit p-3.5 rounded-xl bg-white border border-stone-200 flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5 text-xs font-mono text-slate-400">
                           <Mail className="w-3.5 h-3.5 text-teal-600" aria-hidden="true" />
@@ -250,7 +250,7 @@ export function InfoGlassModal({
                       <button
                         type="button"
                         onClick={handleCopyEmail}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-xs font-medium text-slate-700 cursor-pointer shrink-0"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200 text-xs font-medium text-slate-700 cursor-pointer shrink-0"
                       >
                         {copiedEmail ? (
                           <>
@@ -266,7 +266,7 @@ export function InfoGlassModal({
                       </button>
                     </div>
 
-                    <div className="p-4 rounded-2xl bg-white border border-stone-200">
+                    <div className="break-inside-avoid h-fit p-3.5 rounded-xl bg-white border border-stone-200">
                       <div className="flex items-center gap-1.5 text-xs font-mono text-slate-400">
                         <Phone className="w-3.5 h-3.5 text-teal-600" aria-hidden="true" />
                         <span>Phone</span>
@@ -283,7 +283,7 @@ export function InfoGlassModal({
                       href={profile.githubUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="p-4 rounded-2xl bg-white border border-stone-200 hover:border-teal-500/60 transition-colors flex items-center justify-between"
+                      className="break-inside-avoid h-fit p-3.5 rounded-xl bg-white border border-stone-200 hover:border-teal-500/60 transition-colors flex items-center justify-between"
                     >
                       <div>
                         <div className="flex items-center gap-1.5 text-xs font-mono text-slate-400">
@@ -301,7 +301,7 @@ export function InfoGlassModal({
                       href={profile.linkedinUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="p-4 rounded-2xl bg-white border border-stone-200 hover:border-teal-500/60 transition-colors flex items-center justify-between"
+                      className="break-inside-avoid h-fit p-3.5 rounded-xl bg-white border border-stone-200 hover:border-teal-500/60 transition-colors flex items-center justify-between"
                     >
                       <div>
                         <div className="flex items-center gap-1.5 text-xs font-mono text-slate-400">
@@ -316,7 +316,7 @@ export function InfoGlassModal({
                     </a>
                   </div>
 
-                  <div className="pt-4 border-t border-stone-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
+                  <div className="pt-3 border-t border-stone-200 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
                     <div className="flex items-center gap-1.5">
                       <MapPin className="w-3.5 h-3.5 text-teal-600" aria-hidden="true" />
                       <span>{profile.location}</span>

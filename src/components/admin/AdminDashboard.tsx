@@ -96,6 +96,8 @@ export function AdminDashboard({
       user.emailVerified,
   );
 
+  const { refreshFromFirestore } = portfolio;
+
   // Auto-bootstrap admin document & seed initial Phase 1 portfolio records once on first admin login
   useEffect(() => {
     if (!authReady || !isAuthorizedAdmin || seededThisSessionRef.current) return;
@@ -106,6 +108,7 @@ export function AdminDashboard({
         await bootstrapAdminRecord();
         const res = await seedDefaultPortfolioIfEmpty(false);
         if (res.seeded) {
+          await refreshFromFirestore();
           pushToast(
             'success',
             'Database initialized',
@@ -120,7 +123,7 @@ export function AdminDashboard({
         );
       }
     })();
-  }, [authReady, isAuthorizedAdmin, pushToast]);
+  }, [authReady, isAuthorizedAdmin, pushToast, refreshFromFirestore]);
 
   if (!authReady || !user || !isAuthorizedAdmin) {
     return (
@@ -233,14 +236,23 @@ export function AdminDashboard({
         <main className="flex-1 overflow-y-auto p-4 sm:p-8">
           <div className="max-w-5xl mx-auto pb-16">
             {activeTab === 'profile' && (
-              <ProfileEditor profile={portfolio.profile} onToast={pushToast} />
+              <ProfileEditor
+                profile={portfolio.profile}
+                onSynced={portfolio.refreshFromFirestore}
+                onToast={pushToast}
+              />
             )}
             {activeTab === 'projects' && (
-              <ProjectsEditor projects={portfolio.projects} onToast={pushToast} />
+              <ProjectsEditor
+                projects={portfolio.projects}
+                onSynced={portfolio.refreshFromFirestore}
+                onToast={pushToast}
+              />
             )}
             {activeTab === 'certifications' && (
               <CertificationsEditor
                 certifications={portfolio.certifications}
+                onSynced={portfolio.refreshFromFirestore}
                 onToast={pushToast}
               />
             )}
@@ -248,18 +260,21 @@ export function AdminDashboard({
               <SkillsEducationEditor
                 skills={portfolio.skills}
                 education={portfolio.education}
+                onSynced={portfolio.refreshFromFirestore}
                 onToast={pushToast}
               />
             )}
             {activeTab === 'experience' && (
               <ExperienceEditor
                 experience={portfolio.experience}
+                onSynced={portfolio.refreshFromFirestore}
                 onToast={pushToast}
               />
             )}
             {activeTab === 'world' && (
               <WorldSettingsEditor
                 worldConfig={portfolio.worldConfig}
+                onSynced={portfolio.refreshFromFirestore}
                 onToast={pushToast}
               />
             )}

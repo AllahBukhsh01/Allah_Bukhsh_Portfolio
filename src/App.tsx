@@ -36,7 +36,8 @@ function getNormalizedPath(): string {
 
 export default function App() {
   const [routePath, setRoutePath] = useState<string>(() => getNormalizedPath());
-  const portfolio = usePortfolioData();
+  const isAdminRoute = routePath === '/admin';
+  const portfolio = usePortfolioData({ pauseLiveSnapshots: isAdminRoute });
 
   useEffect(() => {
     const onPopState = () => setRoutePath(getNormalizedPath());

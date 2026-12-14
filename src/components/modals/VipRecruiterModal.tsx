@@ -76,7 +76,7 @@ export function VipRecruiterModal({
             onClick={(e) => e.stopPropagation()}
             className="w-[95vw] sm:w-full max-w-lg max-h-[85vh] flex flex-col rounded-3xl bg-[#FCFBF7]/98 border border-stone-200 shadow-2xl overflow-hidden"
           >
-            <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-stone-200/80 bg-white/80 shrink-0">
+            <div className="flex items-center justify-between gap-2 p-4 md:p-5 border-b border-stone-200/80 bg-white/80 shrink-0">
               <div className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-teal-700 min-w-0 truncate">
                 <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-hidden="true" />
                 <span className="truncate">AI Safari & Theme Park · Unlocked</span>
@@ -85,30 +85,30 @@ export function VipRecruiterModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close modal"
-                className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-stone-200 text-slate-600 hover:bg-stone-100 cursor-pointer shrink-0"
+                className="inline-flex items-center justify-center w-9 h-9 rounded-xl border border-stone-200 text-slate-600 hover:bg-stone-100 cursor-pointer shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-5">
-              <div className="p-5 rounded-2xl bg-gradient-to-br from-amber-50 via-teal-50 to-white border-2 border-amber-400/70">
+            <div className="flex-1 overflow-y-auto p-4 md:p-5 space-y-4">
+              <div className="p-3.5 md:p-4 rounded-xl bg-gradient-to-br from-amber-50 via-teal-50 to-white border-2 border-amber-400/70">
                 <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-amber-500 text-white flex items-center justify-center shadow-sm shrink-0">
-                    <Award className="w-6 h-6" aria-hidden="true" />
+                  <div className="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shadow-sm shrink-0">
+                    <Award className="w-5 h-5" aria-hidden="true" />
                   </div>
                   <div>
-                    <p className="text-xs font-mono font-bold text-amber-700">
+                    <p className="text-xs font-mono font-semibold text-amber-700">
                       {unlockReason === 'coaster'
                         ? 'Roller Coaster Loop Complete'
                         : '10/10 Safari Prompt Stars Collected'}
                     </p>
-                    <h3 className="text-xl font-display font-bold text-slate-900">
+                    <h3 className="text-lg md:text-xl font-display font-bold text-slate-900">
                       VIP Safari Explorer Pass
                     </h3>
                   </div>
                 </div>
-                <p className="mt-3 text-sm text-slate-700 leading-relaxed">
+                <p className="mt-2.5 text-xs md:text-sm leading-relaxed text-slate-600">
                   {unlockReason === 'coaster'
                     ? `You completed a full high-speed loop on ${PROFILE.name}'s Voxel Roller Coaster! Ready to build multi-agent LLMs, RAG pipelines, or enterprise AI workflows together?`
                     : `You collected all 10 AI Prompt Stars across ${PROFILE.name}'s Theme Park! Say hello below for AI Engineer roles or collaborations.`}
@@ -116,21 +116,21 @@ export function VipRecruiterModal({
               </div>
 
               <div className="grid grid-cols-3 gap-3 text-center">
-                <div className="p-3 rounded-2xl bg-white border border-stone-200">
+                <div className="p-3 rounded-xl bg-white border border-stone-200">
                   <div className="text-xs font-mono text-slate-400">Park Score</div>
-                  <div className="mt-1 text-lg font-display font-bold text-teal-700 tabular-nums">
+                  <div className="mt-0.5 text-lg font-display font-bold text-teal-700 tabular-nums">
                     {score}
                   </div>
                 </div>
-                <div className="p-3 rounded-2xl bg-white border border-stone-200">
+                <div className="p-3 rounded-xl bg-white border border-stone-200">
                   <div className="text-xs font-mono text-slate-400">Safari Stars</div>
-                  <div className="mt-1 text-lg font-display font-bold text-amber-600 tabular-nums">
+                  <div className="mt-0.5 text-lg font-display font-bold text-amber-600 tabular-nums">
                     {starsCollected}/10
                   </div>
                 </div>
-                <div className="p-3 rounded-2xl bg-white border border-stone-200">
+                <div className="p-3 rounded-xl bg-white border border-stone-200">
                   <div className="text-xs font-mono text-slate-400">Attractions</div>
-                  <div className="mt-1 text-lg font-display font-bold text-slate-900 tabular-nums">
+                  <div className="mt-0.5 text-lg font-display font-bold text-slate-900 tabular-nums">
                     {ridesCount}
                   </div>
                 </div>
